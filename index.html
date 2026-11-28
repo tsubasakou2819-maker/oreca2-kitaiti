@@ -1767,16 +1767,24 @@ const FUSION_RECIPES = {
         return;
       }
 
-      const makeSelect = (id, label, col, current, isCmd = false) => {
+      const makeSelect = (id, label, col, current, isCmd = false, monsterName = "") => {
         const opts = isCmd
           ? [[1, "コマ潜"], [6, "不問"]]
           : [[1, "A"], [2, "B+"], [3, "C+"], [4, "D+"], [5, "E+"], [6, "不問"]];
+        let valText = "";
+        if (!isCmd && typeof MONSTER_STATS !== "undefined") {
+          const arr = MONSTER_STATS?.[monsterName]?.[col]?.[1];
+          if (arr && arr.length === 6) {
+            valText = current === 1 ? `${arr[5]}` : `${arr[6 - current]}〜${arr[5]}`;
+          }
+        }
         return `
           <label style="display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: #94a3b8;">
             <span>${label}</span>
             <select onchange="updateStat(${id}, '${col}', this.value)" style="padding: 2px 4px; font-size: 12px;">
               ${opts.map(([v, text]) => `<option value="${v}" ${v === current ? "selected" : ""}>${text}</option>`).join("")}
             </select>
+            ${valText ? `<span style="color:#e2e8f0; font-size:11px; min-width:34px;">(${valText})</span>` : ""}
           </label>
         `;
       };
@@ -2743,6 +2751,52 @@ const FUSION_RECIPES = {
 
       applyParty();
 
+      // バトルで優先して選ぶべき敵チームを計算
+      const usefulSet = new Set();
+      for (const r of recipes) {
+        if (r.b) {
+          if (!r.lv10B) usefulSet.add(r.b);
+          if (!r.lv10A) usefulSet.add(r.a);
+        }
+      }
+      if (best.pCombo.some(u => u.lv < 10) || recipes.length > 0) {
+        Object.keys(SLIME_LV_UP).forEach(s => usefulSet.add(s));
+      }
+
+      const bStar = best.pCombo.reduce((a, u) => a + u.star, 0);
+      const bLv = best.pCombo.reduce((a, u) => a + u.lv, 0);
+      const bMain = bStar <= 6 ? "3-6" : bStar <= 9 ? "7-9" : "10-12";
+      const bBrackets = [bMain];
+      if (bLv <= 10 && bMain === "7-9") bBrackets.push("3-6");
+      if (bLv <= 10 && bMain === "10-12") bBrackets.push("7-9");
+      if (bLv >= 21 && bMain === "3-6") bBrackets.push("7-9");
+      if (bLv >= 21 && bMain === "7-9") bBrackets.push("10-12");
+
+      const bPh = bBrackets.map(() => "?").join(",");
+      const tRes = db.exec(
+        `SELECT DISTINCT m1, m2, m3 FROM enemy_teams WHERE chapter = ? AND bracket IN (${bPh})`,
+        [best.chap, ...bBrackets]
+      );
+
+      const teamScores = [];
+      if (tRes[0]) {
+        for (const [m1, m2, m3] of tRes[0].values) {
+          const members = [m1, m2, m3].filter(Boolean);
+          const hits = members.filter(m => usefulSet.has(m));
+          if (hits.length > 0) {
+            teamScores.push({ label: members.join(" / "), score: hits.length, detail: `${hits.length}体（${hits.join("・")}）` });
+          }
+        }
+      }
+      // BOSSお供（例：第6章の(BOSS)死霊使いワイト＋アルラ×2）も優先候補に入れる
+      if (best.chap === "第6章" && usefulSet.has("アルラ") && bMain === "3-6") {
+        teamScores.push({ label: "(BOSS)死霊使いワイト（お供：アルラ×2）", score: 2.5, detail: "お供アルラ2体" });
+      }
+      teamScores.sort((a, b) => b.score - a.score);
+      const topTeams = teamScores.slice(0, 4);
+      const enemyGuideHtml = topTeams.length > 0
+        ? `<div>・選ぶべき敵チーム（優先順）：${topTeams.map((t, i) => `${i + 1}位 <b>${t.label}</b>`).join(" ＞ ")}</div>`
+        : `<div>・選ぶべき敵チーム：${best.chap}のどのチームでもOK（手持ちだけで完結）</div>`;
       const box = document.getElementById("best-party-result");
       box.style.display = "block";
       box.innerHTML = `
@@ -2750,6 +2804,7 @@ const FUSION_RECIPES = {
         <div>・出撃する章：<b>${best.chap}</b>（一番効率が良い章）</div>
         <div>・抽選回数：最低 <b>${Number(best.stat.min.toFixed(2))}回</b> ／ 平均 <b>${Number(best.stat.avg.toFixed(2))}回</b> ／ 最大 <b>${Number(best.stat.max.toFixed(2))}回</b></div>
         <div>・編成：${best.pCombo.map((u, idx) => `${idx + 1}体目 ${u.name}(Lv${u.lv}${best.itCombo[idx] ? "・" + best.itCombo[idx] : ""})`).join(" ／ ")} ／ 記録の鍵：${kIt || "なし"}</div>
+        ${enemyGuideHtml}
       `;
     }
 
