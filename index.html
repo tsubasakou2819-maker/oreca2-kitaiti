@@ -155,16 +155,6 @@
       <option value="ボス">ボスのみ</option>
     </select>
 
-    <label style="font-size: 14px;">合体1プレイ抽選回数：</label>
-    <input
-      id="fusionRolls"
-      type="number"
-      min="1"
-      max="30"
-      value="5"
-      style="width: 60px; padding: 6px;"
-    />
-
     <label style="display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; font-size: 15px; cursor: pointer;">
       <input id="markedOnly" type="checkbox" style="width: 18px; height: 18px; margin: 0;" />
       <span>★マークのみ表示</span>
@@ -1738,7 +1728,9 @@ const FUSION_RECIPES = {
       const costExpr = `
         CASE
           WHEN ${totalProbExpr} <= 0 THEN NULL
-          ELSE ROUND(100.0 / ${totalProbExpr})
+          WHEN (1.0 / ${totalProbExpr}) = CAST(1.0 / ${totalProbExpr} AS INTEGER)
+            THEN CAST(1.0 / ${totalProbExpr} AS INTEGER) * 100
+          ELSE (CAST(1.0 / ${totalProbExpr} AS INTEGER) + 1) * 100
         END
       `;
 
@@ -1845,10 +1837,10 @@ const FUSION_RECIPES = {
               </td>
               <td>
                 <div style="display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 8px;">
-                  ${makeSelect(id, "HP", "hp", hp)}
-                  ${makeSelect(id, "攻", "at", at)}
-                  ${makeSelect(id, "速", "sp", sp)}
-                  ${makeSelect(id, "コ", "cmd", cmd, true)}
+                  ${makeSelect(id, "HP", "hp", hp, false, name)}
+                  ${makeSelect(id, "攻", "at", at, false, name)}
+                  ${makeSelect(id, "速", "sp", sp, false, name)}
+                  ${makeSelect(id, "コ", "cmd", cmd, true, name)}
                 </div>
               </td>
               <td style="text-align: right; white-space: nowrap;">${fusionLabel}</td>
@@ -1922,7 +1914,6 @@ const FUSION_RECIPES = {
     document.getElementById("search").addEventListener("input", render);
     document.getElementById("methodFilter").addEventListener("change", render);
     document.getElementById("bossFilter").addEventListener("change", render);
-    document.getElementById("fusionRolls").addEventListener("input", render);
     document.getElementById("markedOnly").addEventListener("change", render);
     function comb(n, r) {
       if (r < 0 || r > n) return 0;
@@ -2687,8 +2678,9 @@ const FUSION_RECIPES = {
       const battleCache = new Map();
       for (let idxP = 0; idxP < partyCombos.length; idxP++) {
         const pCombo = partyCombos[idxP];
-        if (idxP > 0 && idxP % 12 === 0) {
-          await new Promise(r => setTimeout(r, 0)); // 画面フリーズ防止
+        if (idxP % 4 === 0) {
+          box.innerHTML = `<strong>${targetName}</strong> の最強編成を計算中...（${idxP + 1} / ${partyCombos.length} パターン確認中）`;
+          await new Promise(r => setTimeout(r, 0));
         }
 
         const names = pCombo.map(u => u.name);
@@ -2812,6 +2804,138 @@ const FUSION_RECIPES = {
       }
       teamScores.sort((a, b) => b.score - a.score);
       const topTeams = teamScores.slice(0, 4);
+     // 勝った最強編成の「合成の順番」をわかりやすく取得（敵は最大ケースまたは0体ケースで手順を表示）
+      const orderSteps = [];
+      const traceSlots = best.pCombo.map(u => ({ name: u.name, lv: Math.min(10, u.lv + 1), changed: false }));
+      const traceItems = best.itCombo.filter(Boolean).sort();
+      const traceEnemies = {};
+      if (topTeams.length > 0 && !topTeams[0].label.includes("BOSS")) {
+        topTeams[0].label.split(" / ").forEach(m => {
+          if (usefulSet.has(m)) traceEnemies[m] = (traceEnemies[m] || 0) + 1;
+        });
+      } else if (topTeams[0]?.label.includes("BOSS")) {
+        traceEnemies["アルラ"] = 2;
+      }
+
+      // 簡易シミュレートで「今できる確認」→「一番伸びるリセット行動」を順に表示
+      const simBoss = new Set();
+      const simBossRes = db.exec("SELECT name FROM monsters WHERE is_boss = 1");
+      if (simBossRes[0]) simBossRes[0].values.forEach(([n]) => simBoss.add(n));
+      const simRecipes = FUSION_RECIPES[targetName] || [];
+      const simCount = (sl, it, en) => {
+        let c = 0;
+        for (const r of simRecipes) {
+          const im = r.item ? it.filter(x => x === r.item).length : 1;
+          if (im === 0) continue;
+          if (!r.b) {
+            sl.forEach(s => { if (s.name === r.a && (!r.lv10A || s.lv >= 10)) c += im; });
+          } else {
+            for (let i = 0; i < sl.length; i++) for (let j = i + 1; j < sl.length; j++) {
+              const s1 = sl[i], s2 = sl[j];
+              if ((s1.name === r.a && (!r.lv10A || s1.lv >= 10) && s2.name === r.b && (!r.lv10B || s2.lv >= 10)) ||
+                  (s1.name === r.b && (!r.lv10B || s1.lv >= 10) && s2.name === r.a && (!r.lv10A || s2.lv >= 10))) c += im;
+            }
+            sl.forEach(s => {
+              if (s.name === r.a && (!r.lv10A || s.lv >= 10) && !r.lv10B && (en[r.b] || 0) > 0) c += en[r.b] * im;
+              if (s.name === r.b && (!r.lv10B || s.lv >= 10) && !r.lv10A && (en[r.a] || 0) > 0) c += en[r.a] * im;
+            });
+          }
+        }
+        return c;
+      };
+
+      let curSl = traceSlots, curIt = traceItems, curEn = traceEnemies;
+      for (let step = 0; step < 12; step++) {
+        const pk = simCount(curSl, curIt, curEn);
+        if (pk > 0) orderSteps.push(`${targetName}を確認(${pk}回)`);
+
+        // 次の一手（一番後の合計が高い遷移を選ぶ）
+        let bestAct = null, bestVal = -1;
+        const evalAct = (label, nSl, nIt, nEn) => {
+          const v = calcOptimalFusionRolls(targetName, !!isBoss, nSl.map(x => ({ ...x, lv: x.lv - 1 })), Object.fromEntries(Object.entries(nEn).filter(([,c])=>c>0).map(([n,c])=>[n,{p1:c===1?1:0,p2:c===2?1:0,p3:c===3?1:0}])), simBoss, nIt, false);
+          if (v > bestVal) { bestVal = v; bestAct = { label, nSl, nIt, nEn }; }
+        };
+        // アイテム合体
+        for (let i = 0; i < curIt.length; i++) for (let j = i + 1; j < curIt.length; j++) {
+          for (const f of ITEM_FUSIONS) {
+            if ((curIt[i] === f.a && curIt[j] === f.b) || (curIt[i] === f.b && curIt[j] === f.a)) {
+              const nIt = curIt.filter((_, k) => k !== i && k !== j); nIt.push(f.result); nIt.sort();
+              evalAct(`${f.a}＋${f.b}→${f.result}`, curSl, nIt, curEn);
+            }
+          }
+        }
+        // イラチェン
+        curSl.forEach((s, i) => {
+          if (!s.changed && s.lv >= 10 && ILLUST_CHANGE_ITEMS[s.name]) {
+            ILLUST_CHANGE_ITEMS[s.name].forEach(req => {
+              const idx = curIt.indexOf(req);
+              if (idx !== -1) {
+                evalAct(`${s.name}＋${req}(イラチェン)`, curSl.map((x, k) => k === i ? { ...x, changed: true } : x), curIt.filter((_, k) => k !== idx), curEn);
+              }
+            });
+          }
+        });
+        // モンスター進化・合体
+        for (const [tName, tRecs] of Object.entries(FUSION_RECIPES)) {
+          for (const r of tRecs) {
+            const idx = r.item ? curIt.indexOf(r.item) : -1;
+            if (r.item && idx === -1) continue;
+            const nIt = r.item ? curIt.filter((_, k) => k !== idx) : curIt;
+            if (!r.b) {
+              curSl.forEach((s, i) => {
+                if (s.name === r.a && (!r.lv10A || s.lv >= 10)) {
+                  const nSl = curSl.filter((_, k) => k !== i); nSl.push({ name: tName, lv: 1, changed: false });
+                  evalAct(`${s.name}${r.item ? "＋" + r.item : ""}→${tName}`, nSl, nIt, curEn);
+                }
+              });
+            } else {
+              for (let i = 0; i < curSl.length; i++) for (let j = i + 1; j < curSl.length; j++) {
+                const s1 = curSl[i], s2 = curSl[j];
+                if ((s1.name === r.a && (!r.lv10A || s1.lv >= 10) && s2.name === r.b && (!r.lv10B || s2.lv >= 10)) ||
+                    (s1.name === r.b && (!r.lv10B || s1.lv >= 10) && s2.name === r.a && (!r.lv10A || s2.lv >= 10))) {
+                  const nSl = curSl.filter((_, k) => k !== i && k !== j); nSl.push({ name: tName, lv: 1, changed: false });
+                  evalAct(`${s1.name}＋${s2.name}→${tName}`, nSl, nIt, curEn);
+                }
+              }
+              curSl.forEach((s, i) => {
+                if (s.name === r.a && (!r.lv10A || s.lv >= 10) && !r.lv10B && (curEn[r.b] || 0) > 0) {
+                  const nSl = curSl.filter((_, k) => k !== i); nSl.push({ name: tName, lv: 1, changed: false });
+                  evalAct(`${s.name}＋敵${r.b}→${tName}`, nSl, nIt, { ...curEn, [r.b]: curEn[r.b] - 1 });
+                }
+                if (s.name === r.b && (!r.lv10B || s.lv >= 10) && !r.lv10A && (curEn[r.a] || 0) > 0) {
+                  const nSl = curSl.filter((_, k) => k !== i); nSl.push({ name: tName, lv: 1, changed: false });
+                  evalAct(`${s.name}＋敵${r.a}→${tName}`, nSl, nIt, { ...curEn, [r.a]: curEn[r.a] - 1 });
+                }
+              });
+            }
+          }
+        }
+        // スライム混ぜ
+        const rIdx = curSl.findIndex(s => s.lv < 10);
+        if (rIdx !== -1) {
+          curSl.forEach((s, i) => {
+            const up = SLIME_LV_UP[s.name];
+            const tIdx = curSl.findIndex((x, k) => k !== i && x.lv < 10);
+            if (up && tIdx !== -1) {
+              const nSl = curSl.map((x, k) => k === tIdx ? { ...x, lv: Math.min(10, x.lv + up) } : x).filter((_, k) => k !== i);
+              evalAct(`${curSl[tIdx].name}に${s.name}を合体`, nSl, curIt, curEn);
+            }
+          });
+          Object.entries(curEn).forEach(([eName, eCnt]) => {
+            const up = SLIME_LV_UP[eName];
+            if (up && eCnt > 0) {
+              const nSl = curSl.map((x, k) => k === rIdx ? { ...x, lv: Math.min(10, x.lv + up) } : x);
+              evalAct(`${curSl[rIdx].name}に敵${eName}を合体`, nSl, curIt, { ...curEn, [eName]: eCnt - 1 });
+            }
+          });
+        }
+        if (!bestAct || bestVal <= 0) break;
+        orderSteps.push(bestAct.label);
+        curSl = bestAct.nSl; curIt = bestAct.nIt; curEn = bestAct.nEn;
+      }
+      const orderHtml = orderSteps.length > 0
+        ? `<div>・合成の順番（例）：${orderSteps.join(" → ")}</div>`
+        : "";
       const enemyGuideHtml = topTeams.length > 0
         ? `<div>・選ぶべき敵チーム（優先順）：${topTeams.map((t, i) => `${i + 1}位 <b>${t.label}</b>`).join(" ＞ ")}</div>`
         : `<div>・選ぶべき敵チーム：${best.chap}のどのチームでもOK（手持ちだけで完結）</div>`;
@@ -2823,6 +2947,8 @@ const FUSION_RECIPES = {
         <div>・抽選回数：最低 <b>${Number(best.stat.min.toFixed(2))}回</b> ／ 平均 <b>${Number(best.stat.avg.toFixed(2))}回</b> ／ 最大 <b>${Number(best.stat.max.toFixed(2))}回</b></div>
         <div>・編成：${best.pCombo.map((u, idx) => `${idx + 1}体目 ${u.name}(Lv${u.lv}${best.itCombo[idx] ? "・" + best.itCombo[idx] : ""})`).join(" ／ ")} ／ 記録の鍵：${kIt || "なし"}</div>
         ${enemyGuideHtml}
+        ${orderHtml}
+      `;
       `;
     }
 
