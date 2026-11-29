@@ -1826,7 +1826,7 @@ const FUSION_RECIPES = {
           rowsHtml += `
             <tr>
               <td>
-                <button class="star-btn" style="color: ${starColor};" onclick="toggleMark(${id}, ${marked})">${star}</button>${name}${isBoss ? ' <small style="background:#dc2626;color:#fff;padding:1px 4px;border-radius:4px;font-size:10px;">BOSS</small>' : ''}<br>
+                <button class="star-btn" style="color: ${starColor};" onclick="toggleMark(${id}, ${marked})">${star}</button><a href="monsters/${id}.html" style="color: #f8fafc; text-decoration: underline;">${name}</a>
                 <small style="color: #94a3b8;">
                   ${c} / ${methodHtml}
                   <small style="color: #94a3b8;">
