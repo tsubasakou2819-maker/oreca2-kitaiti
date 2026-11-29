@@ -2823,7 +2823,7 @@ const FUSION_RECIPES = {
       const enemyGuideHtml = topTeams.length > 0
         ? `<div>・選ぶべき敵チーム（優先順）：${topTeams.map((t, i) => `${i + 1}位 <b>${t.label}</b>`).join(" ＞ ")}</div>`
         : `<div>・選ぶべき敵チーム：${best.chap}のどのチームでもOK（手持ちだけで完結）</div>`;
-      const box = document.getElementById("best-party-result");
+      
       box.style.display = "block";
       box.innerHTML = `
         <div style="font-weight:bold; color:#38bdf8; margin-bottom:4px;">★「${targetName}」の最強編成をセットしました</div>
