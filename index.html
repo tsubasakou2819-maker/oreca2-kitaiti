@@ -2081,16 +2081,7 @@ const FUSION_RECIPES = {
         // 現在の状態(リセットなし)で targetName の抽選を何通り確認できるか
         const countPeeks = (slots, items, enemies) => {
           let total = 0;
-          // 1. イラストチェンジ
-          if (changeItems.length > 0) {
-            for (const s of slots) {
-              if (s.name === monsterName && !s.changed && s.lv >= 10) {
-                for (const it of items) {
-                  if (changeItems.includes(it)) total += 1;
-                }
-              }
-            }
-          }
+          
           // 2. 合体・進化レシピ
           for (const r of recipes) {
             const reqItem = r.item || null;
