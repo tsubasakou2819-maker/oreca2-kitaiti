@@ -2573,10 +2573,17 @@ const FUSION_RECIPES = {
       const getStar = (n) => (window.ALL_MONSTER_STARS && window.ALL_MONSTER_STARS[n]) || 1;
       const chapList = ["序章", "第1章", "第2章", "第3章", "第4章", "第5章", "第6章"];
 
-      // 1. 候補モンスターを漏れなく収集（直接素材・進化前・対象自身・スライム系）
+      // 目標モンスター本人と、それを使って作る派生先は初期編成に入れない
+      const forbiddenUnits = new Set([targetName]);
+      for (const [tName, tRecs] of Object.entries(FUSION_RECIPES)) {
+        if (tRecs.some(r => r.a === targetName || r.b === targetName)) {
+          forbiddenUnits.add(tName);
+        }
+      }
+
       const candUnits = new Map();
       const addUnit = (name, lv) => {
-        if (!name || !window.ALL_MONSTER_STARS?.[name]) return;
+        if (!name || forbiddenUnits.has(name) || !window.ALL_MONSTER_STARS?.[name]) return;
         const key = `${name}@${lv}`;
         if (!candUnits.has(key)) candUnits.set(key, { name, star: getStar(name), lv });
       };
@@ -2598,13 +2605,12 @@ const FUSION_RECIPES = {
           if (pre.b) addUnit(pre.b, pre.lv10B ? 10 : 1);
         }
       }
-      if (changeItems.length > 0) addUnit(targetName, 10);
       addUnit("スライム・ドラゴン", 1);
-     addUnit("スライム", 1);
+      addUnit("スライム", 1);
 
       const unitArr = Array.from(candUnits.values());
       ["スライム・ドラゴン", "スライム", "スライム・シルバー"].forEach(filler => {
-        if (unitArr.length < 3 && !unitArr.some(u => u.name === filler)) {
+        if (!forbiddenUnits.has(filler) && unitArr.length < 3 && !unitArr.some(u => u.name === filler)) {
           unitArr.push({ name: filler, star: getStar(filler), lv: 1 });
         }
       });
