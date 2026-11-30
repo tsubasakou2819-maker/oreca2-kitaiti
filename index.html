@@ -2852,6 +2852,27 @@ const FUSION_RECIPES = {
       if (teamScores.length > 0 && teamScores[0].score > best.stat.max) {
         best.stat.max = teamScores[0].score;
       }
+      // 3択バトルで「一番回数が多いチームを選べる」正確な平均(avg)を再計算
+      const totalTeamsRes = db.exec(
+        `SELECT COUNT(*) FROM enemy_teams WHERE chapter = ? AND bracket IN (${bPh})`,
+        [best.chap, ...bBrackets]
+      );
+      const totalT = totalTeamsRes[0]?.values[0]?.[0] || 0;
+      if (totalT > 0 && teamScores.length > 0) {
+        const pickP = (cnt) => cnt <= 0 ? 0 : (totalT - cnt < 3 ? 1 : 1 - comb(totalT - cnt, 3) / comb(totalT, 3));
+        const uniqueScores = [...new Set(teamScores.map(t => t.score).filter(s => s > best.stat.min))].sort((a, b) => a - b);
+        let exactAvg = best.stat.min;
+        let prevS = best.stat.min;
+        for (const s of uniqueScores) {
+          const cntGe = teamScores.filter(t => t.score >= s).length;
+          exactAvg += pickP(cntGe) * (s - prevS);
+          prevS = s;
+        }
+        // BOSS確定やランダムBOSSがある場合は現在のavgと大きい方・max以下で調整
+        if (!teamScores.some(t => t.label.includes("BOSS"))) {
+          best.stat.avg = exactAvg;
+        }
+      }
       if (best.stat.avg > best.stat.max) {
         best.stat.avg = best.stat.max;
       }
