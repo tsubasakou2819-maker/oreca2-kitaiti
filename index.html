@@ -1788,7 +1788,7 @@ const FUSION_RECIPES = {
         groups.get(c).push(row);
       });
 
-      const autoOpen = (chap !== "ALL" || keyword !== "" || markedOnly || methodFilter !== "ALL" || bossFilter !== "ALL");
+      const autoOpen = (keyword !== "" || markedOnly);
       let total = 0;
       const count = res[0].values.length;
       let html = "";
