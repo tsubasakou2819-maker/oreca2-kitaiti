@@ -2818,20 +2818,43 @@ const FUSION_RECIPES = {
       );
 
       const teamScores = [];
+      const simBossForTeam = new Set();
+      const simBRes = db.exec("SELECT name FROM monsters WHERE is_boss = 1");
+      if (simBRes[0]) simBRes[0].values.forEach(([n]) => simBossForTeam.add(n));
+      const bestSlots = best.pCombo.map((u, idx) => ({ ...u, item: best.itCombo[idx] }));
+      const bestExtra = best.itCombo[3] ? [best.itCombo[3]] : [];
+
+      const evalTeamRolls = (members) => {
+        const eMap = {};
+        members.forEach(m => {
+          if (usefulSet.has(m)) eMap[m] = (eMap[m] || 0) + 1;
+        });
+        const mockRates = Object.fromEntries(
+          Object.entries(eMap).map(([n, c]) => [n, { p1: c === 1 ? 1 : 0, p2: c === 2 ? 1 : 0, p3: c === 3 ? 1 : 0 }])
+        );
+        return calcOptimalFusionRolls(targetName, !!isBoss, bestSlots, mockRates, simBossForTeam, bestExtra, false);
+      };
+
       if (tRes[0]) {
         for (const [m1, m2, m3] of tRes[0].values) {
           const members = [m1, m2, m3].filter(Boolean);
-          const hits = members.filter(m => usefulSet.has(m));
-          if (hits.length > 0) {
-            teamScores.push({ label: members.join(" / "), score: hits.length, detail: `${hits.length}体（${hits.join("・")}）` });
+          if (members.some(m => usefulSet.has(m))) {
+            const rolls = evalTeamRolls(members);
+            teamScores.push({ label: members.join(" / "), score: rolls });
           }
         }
       }
-      // BOSSお供（例：第6章の(BOSS)死霊使いワイト＋アルラ×2）も優先候補に入れる
       if (best.chap === "第6章" && usefulSet.has("アルラ") && bMain === "3-6") {
-        teamScores.push({ label: "(BOSS)死霊使いワイト（お供：アルラ×2）", score: 2.5, detail: "お供アルラ2体" });
+        const rolls = evalTeamRolls(["死霊使いワイト", "アルラ", "アルラ"]);
+        teamScores.push({ label: "(BOSS)死霊使いワイト（お供：アルラ×2）", score: rolls });
       }
       teamScores.sort((a, b) => b.score - a.score);
+      if (teamScores.length > 0 && teamScores[0].score > best.stat.max) {
+        best.stat.max = teamScores[0].score;
+      }
+      if (best.stat.avg > best.stat.max) {
+        best.stat.avg = best.stat.max;
+      }
       const topTeams = teamScores.slice(0, 4);
       window._bestPartyCtx = { targetName, isBoss, best, usefulSet, topTeams };
 
