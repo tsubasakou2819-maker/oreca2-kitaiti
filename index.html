@@ -2851,22 +2851,38 @@ const FUSION_RECIPES = {
 
       box.style.display = "block";
       box.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-          <span style="font-weight:bold; color:#38bdf8;">★「${targetName}」の最強編成をセットしました</span>
-          <button type="button" onclick="document.getElementById('best-party-result').style.display='none'" style="background:#334155; color:#f8fafc; border:none; border-radius:4px; padding:2px 8px; font-size:12px; cursor:pointer;">× 閉じる</button>
+        <div onclick="toggleBestParty()" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
+          <span style="font-weight:bold; color:#38bdf8;">
+            <span id="best-party-arrow">▼</span> ★「${targetName}」の最強編成（最低 ${Number(best.stat.min.toFixed(2))} / 平均 ${Number(best.stat.avg.toFixed(2))} / 最大 ${Number(best.stat.max.toFixed(2))}回）
+          </span>
+          <span id="best-party-toggle-text" style="background:#334155; color:#f8fafc; border-radius:4px; padding:2px 8px; font-size:12px;">閉じる</span>
         </div>
-        <div>・出撃する章：<b>${best.chap}</b>（一番効率が良い章）</div>
-        <div>・抽選回数：最低 <b>${Number(best.stat.min.toFixed(2))}回</b> ／ 平均 <b>${Number(best.stat.avg.toFixed(2))}回</b> ／ 最大 <b>${Number(best.stat.max.toFixed(2))}回</b></div>
-        <div>・編成：${best.pCombo.map((u, idx) => `${idx + 1}体目 ${u.name}(Lv${u.lv}${best.itCombo[idx] ? "・" + best.itCombo[idx] : ""})`).join(" ／ ")} ／ 記録の鍵：${kIt || "なし"}</div>
-        ${enemyGuideHtml}
-        <div id="best-order-box" style="margin-top:6px; padding:6px 8px; background:#1e293b; border-radius:4px; color:#fde68a;">
-          ${topTeams.length > 0 ? "※ 上のランキングを押すと、その敵チームでの「合成の順番」が表示されます" : ""}
+        <div id="best-party-body" style="margin-top:6px;">
+          <div>・出撃する章：<b>${best.chap}</b>（一番効率が良い章）</div>
+          <div>・抽選回数：最低 <b>${Number(best.stat.min.toFixed(2))}回</b> ／ 平均 <b>${Number(best.stat.avg.toFixed(2))}回</b> ／ 最大 <b>${Number(best.stat.max.toFixed(2))}回</b></div>
+          <div>・編成：${best.pCombo.map((u, idx) => `${idx + 1}体目 ${u.name}(Lv${u.lv}${best.itCombo[idx] ? "・" + best.itCombo[idx] : ""})`).join(" ／ ")} ／ 記録の鍵：${kIt || "なし"}</div>
+          ${enemyGuideHtml}
+          <div id="best-order-box" style="margin-top:6px; padding:6px 8px; background:#1e293b; border-radius:4px; color:#fde68a;">
+            ${topTeams.length > 0 ? "※ 上のランキングを押すと、その敵チームでの「合成の順番」が表示されます" : ""}
+          </div>
         </div>
       `;
 
       if (topTeams.length === 0) {
         showTeamOrder(-1);
       }
+    }
+
+    function toggleBestParty() {
+      const body = document.getElementById("best-party-body");
+      const arrow = document.getElementById("best-party-arrow");
+      const text = document.getElementById("best-party-toggle-text");
+      if (!body) return;
+      const isOpen = body.style.display !== "none";
+      body.style.display = isOpen ? "none" : "block";
+      if (arrow) arrow.textContent = isOpen ? "▶" : "▼";
+      if (text) text.textContent = isOpen ? "開く" : "閉じる";
+    }
     }
 
     function showTeamOrder(rankIdx) {
