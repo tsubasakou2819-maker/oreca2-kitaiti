@@ -2832,11 +2832,12 @@ function onWikiMoveNameInput() {
         const memo = new Map();
         let steps = 0;
 
-        const makeKey = (slots, items, enemies) => {
+        // ▼ ここが makeKey ▼
+        const makeKey = (slots, items, enemies, afterCC) => {
           const sKey = slots.map(s => `${s.name}@${s.lv}${s.changed ? "c" : ""}`).sort().join(",");
           const iKey = items.join(",");
           const eKey = Object.entries(enemies).filter(([, c]) => c > 0).sort().map(([n, c]) => `${n}:${c}`).join(",");
-          return `${sKey}|${iKey}|${eKey}`;
+          return `${sKey}|${iKey}|${eKey}|${afterCC ? 1 : 0}`;
         };
 
         // 現在の状態（リセットなし）で targetName の抽選を何通り確認できるか
@@ -2990,7 +2991,7 @@ function onWikiMoveNameInput() {
             const nSlots = slots.map((s, k) => k === targetIdx ? { ...s, lv: Math.min(10, s.lv + up) } : s);
             tryNext(nSlots, items, { ...enemies, [eName]: eCnt - 1 });
           }
-          ｝
+          }
 
           const res = curPeeks + bestNext;
           memo.set(key, res);
@@ -3514,7 +3515,7 @@ function onWikiMoveNameInput() {
       const trimmedIt = [...best.itCombo];
       const bestCMap = battleCache.get(best.pCombo.map(u => `${u.name}@${u.lv}`).join(","))?.[best.chap] || {};
       const bestHasUseful = Object.keys(bestCMap).some(n => directMats.has(n) || SLIME_LV_UP[n]);
-      for (const idx of [0, 1, 2, 3]) {
+      for (const idx of [3, 0, 1, 2]) {
         if (!trimmedIt[idx]) continue;
         const backup = trimmedIt[idx];
         trimmedIt[idx] = "";
