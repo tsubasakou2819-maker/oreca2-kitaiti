@@ -2955,7 +2955,7 @@ const FUSION_RECIPES = {
             evalAct(`${curSl[tIdx].name}に敵${eName}を合体`, nSl, curIt, { ...curEn, [eName]: eCnt - 1 });
           }
         });
-        }
+        
         if (!bestAct || bestVal <= 0) break;
         orderSteps.push(bestAct.label);
         curSl = bestAct.nSl; curIt = bestAct.nIt; curEn = bestAct.nEn;
