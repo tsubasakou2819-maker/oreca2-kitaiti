@@ -3646,7 +3646,7 @@ function onWikiMoveNameInput() {
           teamScores.push({ label: `(BOSS)${bt.boss}（お供：${escortText}）`, score: rolls, escorts: bt.escorts });
         }
       }
-      }
+      
       teamScores.sort((a, b) => b.score - a.score);
       if (teamScores.length > 0 && teamScores[0].score > best.stat.max) {
         best.stat.max = teamScores[0].score;
@@ -3705,6 +3705,7 @@ function onWikiMoveNameInput() {
           <div>・出撃する章：<b>${best.chap}</b>（一番効率が良い章）</div>
           <div>・抽選回数：最低 <b>${Number(best.stat.min.toFixed(2))}回</b> ／ 平均 <b>${Number(best.stat.avg.toFixed(2))}回</b> ／ 最大 <b>${Number(best.stat.max.toFixed(2))}回</b></div>
           <div>・編成：${best.pCombo.map((u, idx) => `${idx + 1}体目 ${u.name}(Lv${u.lv}・${best.itCombo[idx] || "自由"})`).join(" ／ ")} ／ 記録の鍵：${kIt || "自由"}</div>
+          ${enemyGuideHtml}
           <div id="best-order-box" style="margin-top:6px; padding:6px 8px; background:#1e293b; border-radius:4px; color:#fde68a;">
             ${topTeams.length > 0 ? "※ 上のランキングを押すと、その敵チームでの「合成の順番」が表示されます" : ""}
           </div>
