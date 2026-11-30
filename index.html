@@ -2787,7 +2787,6 @@ const FUSION_RECIPES = {
 
       applyParty();
 
-      // バトルで優先して選ぶべき敵チームを計算
       const usefulSet = new Set();
       for (const r of recipes) {
         if (r.b) {
@@ -2795,9 +2794,12 @@ const FUSION_RECIPES = {
           if (!r.lv10A) usefulSet.add(r.a);
         }
       }
-      if (best.pCombo.some(u => u.lv < 10) || recipes.length > 0) {
-        Object.keys(SLIME_LV_UP).forEach(s => usefulSet.add(s));
-      }
+      // 実際にこの編成のLv10未満メンバーに混ぜられるスライムだけを追加
+      Object.keys(SLIME_LV_UP).forEach(sName => {
+        if (best.pCombo.some(u => u.lv < 10 && canSlimeFeed(sName, u.name) > 0)) {
+          usefulSet.add(sName);
+        }
+      });
 
       const bStar = best.pCombo.reduce((a, u) => a + u.star, 0);
       const bLv = best.pCombo.reduce((a, u) => a + u.lv, 0);
