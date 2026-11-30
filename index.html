@@ -2241,16 +2241,7 @@ const FUSION_RECIPES = {
             const nSlots = slots.map((s, k) => k === targetIdx ? { ...s, lv: Math.min(10, s.lv + up) } : s);
             tryNext(nSlots, items, { ...enemies, [eName]: eCnt - 1 });
           }
-            // ▼ この8行を削除 ▼
-            // 敵のスライム系を1体消費して混ぜる
-            for (const [eName, eCnt] of Object.entries(enemies)) {
-              const up = SLIME_LV_UP[eName];
-              if (!up || eCnt <= 0) continue;
-              const nSlots = slots.map((s, k) => k === receiverIdx ? { ...s, lv: Math.min(10, s.lv + up) } : s);
-              tryNext(nSlots, items, { ...enemies, [eName]: eCnt - 1 });
-            }
-          }
-// ▲ ここまで削除 ▲
+            
           const res = curPeeks + bestNext;
           memo.set(key, res);
           return res;
