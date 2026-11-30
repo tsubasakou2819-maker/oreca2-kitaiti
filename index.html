@@ -3510,7 +3510,12 @@ function onWikiMoveNameInput() {
       }
 
       if (!best || best.stat.avg <= 0) {
-        // 使わないアイテムを削る（記録の鍵 index 3 を優先して残し、1〜3体目から先に不要分を外す）
+        box.innerHTML = `<strong>${targetName}</strong> の合体できる編成が見つかりませんでした。`;
+        return;
+      }
+
+      // ▼ 「}」のすぐ下に移動 ▼
+      // 使わないアイテムを削る（記録の鍵 index 3 を優先して残し、1〜3体目から先に不要分を外す）
       const trimmedIt = [...best.itCombo];
       const bestCMap = battleCache.get(best.pCombo.map(u => `${u.name}@${u.lv}`).join(","))?.[best.chap] || {};
       const bestHasUseful = Object.keys(bestCMap).some(n => directMats.has(n) || SLIME_LV_UP[n]);
@@ -3746,6 +3751,10 @@ function onWikiMoveNameInput() {
       } else if (teamLabel.includes("BOSS")) {
         traceEnemies["アルラ"] = 2;
       } else if (teamLabel) {
+        teamLabel.split(" / ").forEach(m => {
+          if (usefulSet.has(m)) traceEnemies[m] = (traceEnemies[m] || 0) + 1;
+        });
+      }
 
       const simBoss = new Set();
       const simBossRes = db.exec("SELECT name FROM monsters WHERE is_boss = 1");
