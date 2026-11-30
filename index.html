@@ -50,7 +50,7 @@
     .wiki-table th { background: #0f172a; color: #cbd5e1; white-space: nowrap; }
     .wiki-input { background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 4px; padding: 5px 8px; font-size: 13px; }
     .wiki-muted { color: #94a3b8; font-size: 12px; }
-    #output th:first-child, #output td:first-child { min-width: 240px; white-space: nowrap; }
+    #output th:first-child, #output td:first-child { min-width: 170px; white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -2875,19 +2875,20 @@ function onWikiMoveNameInput() {
           return total;
         };
 
-        const dfs = (slots, items, enemies) => {
-          const key = makeKey(slots, items, enemies);
+        const dfs = (slots, items, enemies, afterCC = false) => {
+          const key = makeKey(slots, items, enemies, afterCC);
           if (memo.has(key)) return memo.get(key);
-          const curPeeks = countPeeks(slots, items, enemies);
+          const curPeeks = afterCC ? 0 : countPeeks(slots, items, enemies);
           if (++steps > 5000) return curPeeks;
 
           let bestNext = 0;
-          const tryNext = (nSlots, nItems, nEnemies) => {
-            const val = dfs(nSlots, nItems, nEnemies);
+          const tryNext = (nSlots, nItems, nEnemies, nAfterCC = afterCC) => {
+            const val = dfs(nSlots, nItems, nEnemies, nAfterCC);
             if (val > bestNext) bestNext = val;
           };
 
-          // 遷移A: アイテム同士の合体
+          // 遷移A: アイテム同士の合体（クラスチェンジ後は不可）
+          if (!afterCC) for (let i = 0; i < items.length; i++) {
           for (let i = 0; i < items.length; i++) {
             for (let j = i + 1; j < items.length; j++) {
               if (i > 0 && items[i] === items[i - 1]) continue;
@@ -2913,10 +2914,13 @@ function onWikiMoveNameInput() {
               if (idx !== -1) {
                 const nSlots = slots.map((x, k) => k === i ? { ...x, changed: true } : x);
                 const nItems = items.filter((_, k) => k !== idx);
-                tryNext(nSlots, nItems, enemies);
+                tryNext(nSlots, nItems, enemies, true);
               }
             }
           }
+
+          // 遷移C・D: 合体・スライム育成（クラスチェンジ後は合体に戻れない）
+          if (!afterCC) {
 
           // 遷移C: モンスター進化・合体（実行して素材消費 → 全抽選リセット）
           for (const [tName, tRecipes] of Object.entries(FUSION_RECIPES)) {
@@ -2986,6 +2990,7 @@ function onWikiMoveNameInput() {
             const nSlots = slots.map((s, k) => k === targetIdx ? { ...s, lv: Math.min(10, s.lv + up) } : s);
             tryNext(nSlots, items, { ...enemies, [eName]: eCnt - 1 });
           }
+          ｝
 
           const res = curPeeks + bestNext;
           memo.set(key, res);
@@ -3608,9 +3613,39 @@ function onWikiMoveNameInput() {
           }
         }
       }
-      if (best.chap === "第6章" && usefulSet.has("アルラ") && bMain === "3-6") {
-        const rolls = evalTeamRolls(["死霊使いワイト", "アルラ", "アルラ"]);
-        teamScores.push({ label: "(BOSS)死霊使いワイト（お供：アルラ×2）", score: rolls });
+      const BOSS_ESCORT_TEAMS = [
+        { chap: "序章", br: "3-6", boss: "ゼノゴン", escorts: ["スライム・ドラゴン", "スライム・ドラゴン"] },
+        { chap: "序章", br: "7-9", boss: "カニクラブ", escorts: ["プチクラブ", "プチクラブ"] },
+        { chap: "序章", br: "7-9", boss: "レッドドラゴン", escorts: ["スライム・ドラゴン"] },
+        { chap: "序章", br: "7-9", boss: "炎情召喚師ヒート", escorts: ["スライム・ゴールド"] },
+        { chap: "序章", br: "7-9", boss: "白の女王", escorts: ["魔獣クイックシルバー", "魔獣クイックシルバー"] },
+        { chap: "第1章", br: "7-9", boss: "守護竜アーケロン", escorts: ["ジャリゲータ"] },
+        { chap: "第1章", br: "7-9", boss: "赤魔導師ポワン", escorts: ["スライム・フレア", "スライム・フレア"] },
+        { chap: "第1章", br: "10-12", boss: "波浪騎士トリト", escorts: ["アーケロン"] },
+        { chap: "第1章", br: "10-12", boss: "焔のマヨリ", escorts: ["忠臣アズミ"] },
+        { chap: "第2章", br: "10-12", boss: "邪神アラキシュ", escorts: ["機将アクセラ", "機臣ブレイク"] },
+        { chap: "第3章", br: "7-9", boss: "風隠の族長オロシ", escorts: ["風隠坊オニワカ"] },
+        { chap: "第4章", br: "10-12", boss: "魔王ベルゼブブ", escorts: ["ブブ", "ブブ"] },
+        { chap: "第4章", br: "10-12", boss: "邪帝エラドーラ", escorts: ["絶命士ラプラ"] },
+        { chap: "第5章", br: "3-6", boss: "奈落の人魚セイレン", escorts: ["コタコン", "コタコン"] },
+        { chap: "第5章", br: "7-9", boss: "凍竜フロストドラゴン", escorts: ["フロス"] },
+        { chap: "第5章", br: "7-9", boss: "古代兵器モアイ", escorts: ["モアイ", "モアイ"] },
+        { chap: "第5章", br: "10-12", boss: "大天使ミカエル", escorts: ["ラファエル", "ガブリエル"] },
+        { chap: "第5章", br: "10-12", boss: "アーティスト・ヴェッチ", escorts: ["ボット03 拍子型"] },
+        { chap: "第5章", br: "10-12", boss: "邪帝ミード", escorts: ["ギタリスト・チューン"] },
+        { chap: "第6章", br: "3-6", boss: "死神グリム", escorts: ["グリ", "グリ"] },
+        { chap: "第6章", br: "3-6", boss: "死霊使いワイト", escorts: ["アルラ", "アルラ"] },
+        { chap: "第6章", br: "7-9", boss: "死神王モート", escorts: ["ラダ", "グリ"] }
+      ];
+      for (const bt of BOSS_ESCORT_TEAMS) {
+        if (bt.chap === best.chap && bBrackets.includes(bt.br) && bt.escorts.some(e => usefulSet.has(e))) {
+          const rolls = evalTeamRolls(bt.escorts);
+          const cntMap = {};
+          bt.escorts.forEach(e => { cntMap[e] = (cntMap[e] || 0) + 1; });
+          const escortText = Object.entries(cntMap).map(([n, c]) => c > 1 ? `${n}×${c}` : n).join("・");
+          teamScores.push({ label: `(BOSS)${bt.boss}（お供：${escortText}）`, score: rolls, escorts: bt.escorts });
+        }
+      }
       }
       teamScores.sort((a, b) => b.score - a.score);
       if (teamScores.length > 0 && teamScores[0].score > best.stat.max) {
@@ -3702,13 +3737,14 @@ function onWikiMoveNameInput() {
       const traceSlots = best.pCombo.map(u => ({ name: u.name, lv: Math.min(10, u.lv + 1), changed: false }));
       const traceItems = best.itCombo.filter(Boolean).sort();
       const traceEnemies = {};
-      if (teamLabel.includes("BOSS")) {
-        traceEnemies["アルラ"] = 2;
-      } else if (teamLabel) {
-        teamLabel.split(" / ").forEach(m => {
+      const pickedTeam = rankIdx >= 0 ? topTeams[rankIdx] : null;
+      if (pickedTeam && pickedTeam.escorts) {
+        pickedTeam.escorts.forEach(m => {
           if (usefulSet.has(m)) traceEnemies[m] = (traceEnemies[m] || 0) + 1;
         });
-      }
+      } else if (teamLabel.includes("BOSS")) {
+        traceEnemies["アルラ"] = 2;
+      } else if (teamLabel) {
 
       const simBoss = new Set();
       const simBossRes = db.exec("SELECT name FROM monsters WHERE is_boss = 1");
