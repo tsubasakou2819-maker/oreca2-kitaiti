@@ -2890,7 +2890,6 @@ function onWikiMoveNameInput() {
 
           // 遷移A: アイテム同士の合体（クラスチェンジ後は不可）
           if (!afterCC) for (let i = 0; i < items.length; i++) {
-          for (let i = 0; i < items.length; i++) {
             for (let j = i + 1; j < items.length; j++) {
               if (i > 0 && items[i] === items[i - 1]) continue;
               for (const f of ITEM_FUSIONS) {
