@@ -43,6 +43,13 @@
       cursor: pointer;
       vertical-align: middle;
     }
+
+    /* ▼ この5行をここに貼る ▼ */
+    .wiki-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+    .wiki-table th, .wiki-table td { border: 1px solid #334155; padding: 6px 8px; text-align: left; }
+    .wiki-table th { background: #0f172a; color: #cbd5e1; white-space: nowrap; }
+    .wiki-input { background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 4px; padding: 5px 8px; font-size: 13px; }
+    .wiki-muted { color: #94a3b8; font-size: 12px; }
   </style>
 </head>
 <body>
@@ -186,12 +193,45 @@
   <div id="best-party-result" style="display:none; margin: 10px 0; padding: 12px; background: #0f172a; border: 1px solid #38bdf8; border-radius: 8px; font-size: 13px; line-height: 1.6;"></div>
   <div id="summary" style="margin-top: 12px; font-weight: bold; color: #fbbf24;"></div>
   <div id="output">読み込み中...</div>
+  <div id="output">読み込み中...</div>
+
+  <!-- ▼ ここ（一番下）に貼る ▼ -->
+  <div style="background:#1e293b; padding:12px; border-radius:8px; margin-top:16px; margin-bottom:12px; border:1px solid #334155;">
+    <button type="button" onclick="toggleCostTable()" style="width:100%; display:flex; justify-content:space-between; align-items:center; background:none; border:none; padding:0; margin:0; color:#38bdf8; font-weight:bold; font-size:15px; cursor:pointer; text-align:left;">
+      <span id="cost-toggle-title">▶ 技コスト一覧表（wiki準拠・昇順）</span>
+      <span style="font-size:12px; color:#94a3b8;">タップで開閉</span>
+    </button>
+    <div id="cost-table-body" style="display:none; margin-top:10px;">
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; align-items:center;">
+        <input id="cost-search" type="text" placeholder="技名・モンスターで検索..." oninput="renderCostTable()" class="wiki-input" style="flex:1; min-width:180px;">
+        <select id="cost-color-filter" onchange="renderCostTable()" class="wiki-input">
+          <option value="ALL">色：すべて</option>
+          <option value="オ">オ（オレンジ）</option>
+          <option value="砂">砂</option>
+          <option value="銅">銅</option>
+          <option value="銀">銀</option>
+          <option value="金">金</option>
+        </select>
+      </div>
+      <div style="max-height:360px; overflow-y:auto; border:1px solid #334155; border-radius:6px;">
+        <table class="wiki-table" style="margin-top:0;">
+          <thead>
+            <tr><th>コスト</th><th>技名</th><th>色</th><th>実測例</th><th>補足</th></tr>
+          </thead>
+          <tbody id="cost-table-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
 
   <script>
     let db;
 
     // モンスター別ステータス表（序章 → 第1章 → 第2章 → 第3章 → 第4章 → 第5章 → 第6章 → 外伝・コラボ）
     const MONSTER_STATS = {
+      
       // --- 序章 ---
       "トロル": { hp:{1:[42,42,43,43,44,44],2:[43,43,44,44,45,45]}, at:{1:[25,25,26,26,26,26],2:[25,26,26,26,27,27]}, sp:{1:[12,12,13,13,13,13],2:[12,13,13,13,13,13]}, split:{hp:[4,1,4,1,4],at:[2,1,0,2,0],sp:[2,1,0,4,0]} },
       "ジバクガエル": { hp:{1:[33,34,34,35,35,35],2:[34,35,35,35,36,36]}, at:{1:[21,21,21,21,22,22],2:[21,21,22,22,22,22]}, sp:{1:[8,8,8,8,8,8],2:[8,8,8,8,9,9]}, split:{hp:[1,3,1,2,3],at:[5,2,4,1,5],sp:[4,3,0,2,0]} },
@@ -407,6 +447,76 @@
       "商人アリ": { hp:{1:[80,81,82,83,84,85],2:[82,83,84,85,86,87]}, at:{1:[46,47,47,48,48,49],2:[47,48,48,49,49,50]}, sp:{1:[50,51,52,52,53,53],2:[51,52,53,53,54,54]}, split:{hp:[1,1,1,1,1],at:[1,5,1,6,1],sp:[1,1,0,1,10]} },
       "フリーレン": { hp:{1:[110,111,113,114,115,116]}, at:{1:[46,47,47,48,48,49]}, sp:{1:[55,55,56,57,57,58]}, split:{hp:[1,1,1,1,1],at:[1,5,1,6,1],sp:[3,1,1,3,1]} }
     };
+    // コスト一覧表のデータ（ここに技データを並べる）
+const MOVE_COSTS = [
+  { cost: 0,   name: "ミス",       color: "砂", example: "多数",     note: "" },
+  { cost: 1.0, name: "こうげき",   color: "砂", example: "多数",     note: "" },
+  { cost: 2.0, name: "こうげき!",  color: "銅", example: "多数",     note: "" },
+  { cost: 3.0, name: "★→★★",     color: "オ", example: "多数",     note: "" },
+  { cost: 4.0, name: "会心の一撃", color: "銀", example: "多数",     note: "" },
+  { cost: 5.0, name: "必殺の一撃", color: "金", example: "魔王バスカー", note: "" }
+];
+
+function escHtml(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// 一覧表の開閉
+function toggleCostTable() {
+  const body = document.getElementById("cost-table-body");
+  const title = document.getElementById("cost-toggle-title");
+  const open = body.style.display === "none";
+  body.style.display = open ? "block" : "none";
+  title.textContent = (open ? "▼ " : "▶ ") + "技コスト一覧表（wiki準拠・昇順）";
+  if (open) renderCostTable();
+}
+
+// 一覧表の描画・検索
+function renderCostTable() {
+  const kw = (document.getElementById("cost-search")?.value || "").trim().toLowerCase();
+  const col = document.getElementById("cost-color-filter")?.value || "ALL";
+  const rows = MOVE_COSTS.filter(m => {
+    if (col !== "ALL" && m.color !== col) return false;
+    if (kw && !m.name.toLowerCase().includes(kw) && !m.example.toLowerCase().includes(kw)) return false;
+    return true;
+  });
+  const tbody = document.getElementById("cost-table-rows");
+  if (!tbody) return;
+  tbody.innerHTML = rows.map(m => `
+    <tr>
+      <td><b>${m.cost === null ? "??" : m.cost}</b></td>
+      <td>${escHtml(m.name)}</td>
+      <td>${escHtml(m.color)}</td>
+      <td>${escHtml(m.example)}</td>
+      <td class="wiki-muted">${escHtml(m.note)}</td>
+    </tr>
+  `).join("");
+}
+
+// 技名からコストを検索して持ってくる関数
+function findMoveCost(moveName) {
+  const q = String(moveName || "").trim();
+  if (!q) return null;
+  return MOVE_COSTS.find(m => m.name === q) || null;
+}
+
+// 技名入力時にコスト欄へ自動セット
+function onWikiMoveNameInput() {
+  const mName = document.getElementById("wiki-move-name")?.value || "";
+  const hit = findMoveCost(mName);
+  if (hit && hit.cost !== null) {
+    const costEl = document.getElementById("wiki-move-cost");
+    if (costEl) costEl.value = hit.cost;
+    const noteEl = document.getElementById("wiki-move-note");
+    if (noteEl && !noteEl.value && hit.color) {
+      noteEl.value = hit.note ? `${hit.color} / ${hit.note}` : hit.color;
+    }
+  }
+}
 
     function getStatText(name, method, hpVal, atVal, spVal) {
       const st = MONSTER_STATS[name];
