@@ -50,6 +50,7 @@
     .wiki-table th { background: #0f172a; color: #cbd5e1; white-space: nowrap; }
     .wiki-input { background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 4px; padding: 5px 8px; font-size: 13px; }
     .wiki-muted { color: #94a3b8; font-size: 12px; }
+    #output th:first-child, #output td:first-child { min-width: 240px; white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -3504,6 +3505,24 @@ function onWikiMoveNameInput() {
       }
 
       if (!best || best.stat.avg <= 0) {
+        // 使わないアイテムを削る（記録の鍵 index 3 を優先して残し、1〜3体目から先に不要分を外す）
+      const trimmedIt = [...best.itCombo];
+      const bestCMap = battleCache.get(best.pCombo.map(u => `${u.name}@${u.lv}`).join(","))?.[best.chap] || {};
+      const bestHasUseful = Object.keys(bestCMap).some(n => directMats.has(n) || SLIME_LV_UP[n]);
+      for (const idx of [0, 1, 2, 3]) {
+        if (!trimmedIt[idx]) continue;
+        const backup = trimmedIt[idx];
+        trimmedIt[idx] = "";
+        const testSlots = best.pCombo.map((u, i) => ({ ...u, item: trimmedIt[i] }));
+        const testExtra = trimmedIt[3] ? [trimmedIt[3]] : [];
+        const testStat = calcOptimalFusionRolls(
+          targetName, !!isBoss, testSlots, bestHasUseful ? bestCMap : {}, bossNameSet, testExtra, true
+        );
+        if (testStat.avg + 1e-6 < best.stat.avg || testStat.max < best.stat.max) {
+          trimmedIt[idx] = backup;
+        }
+      }
+      best.itCombo = trimmedIt;
         box.innerHTML = `<strong>${targetName}</strong> の合体できる編成が見つかりませんでした。`;
         return;
       }
@@ -3650,8 +3669,7 @@ function onWikiMoveNameInput() {
         <div id="best-party-body" style="margin-top:6px;">
           <div>・出撃する章：<b>${best.chap}</b>（一番効率が良い章）</div>
           <div>・抽選回数：最低 <b>${Number(best.stat.min.toFixed(2))}回</b> ／ 平均 <b>${Number(best.stat.avg.toFixed(2))}回</b> ／ 最大 <b>${Number(best.stat.max.toFixed(2))}回</b></div>
-          <div>・編成：${best.pCombo.map((u, idx) => `${idx + 1}体目 ${u.name}(Lv${u.lv}${best.itCombo[idx] ? "・" + best.itCombo[idx] : ""})`).join(" ／ ")} ／ 記録の鍵：${kIt || "なし"}</div>
-          ${enemyGuideHtml}
+          <div>・編成：${best.pCombo.map((u, idx) => `${idx + 1}体目 ${u.name}(Lv${u.lv}・${best.itCombo[idx] || "自由"})`).join(" ／ ")} ／ 記録の鍵：${kIt || "自由"}</div>
           <div id="best-order-box" style="margin-top:6px; padding:6px 8px; background:#1e293b; border-radius:4px; color:#fde68a;">
             ${topTeams.length > 0 ? "※ 上のランキングを押すと、その敵チームでの「合成の順番」が表示されます" : ""}
           </div>
