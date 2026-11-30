@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>モンスター名 - オレカ2 Wiki</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      margin: 0;
+      padding: 16px;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    .back-link {
+      display: inline-block;
+      color: #38bdf8;
+      text-decoration: none;
+      margin-bottom: 12px;
+      font-size: 14px;
+    }
+    h1 {
+      margin: 0 0 12px 0;
+      font-size: 22px;
+      border-bottom: 2px solid #38bdf8;
+      padding-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: bold;
+    }
+    .attr-火 { background: #7f1d1d; color: #fecaca; }
+    .attr-水 { background: #1e3a8a; color: #bfdbfe; }
+    .attr-土 { background: #78350f; color: #fde68a; }
+    .attr-風 { background: #14532d; color: #bbf7d0; }
+    .star { background: #334155; color: #fbbf24; }
+    .section {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .section h2 {
+      margin: 0 0 10px 0;
+      font-size: 15px;
+      color: #38bdf8;
+      border-left: 3px solid #38bdf8;
+      padding-left: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      border: 1px solid #334155;
+      padding: 7px 10px;
+      text-align: left;
+    }
+    th {
+      background: #0f172a;
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a class="back-link" href="../index.html">← 一覧に戻る</a>
+
+    <h1>
+      <span>モンスター名</span>
+      <!-- attr-火 / attr-水 / attr-土 / attr-風 に変更 -->
+      <span class="badge attr-火">火属性</span>
+      <span class="badge star">★4</span>
+    </h1>
+
+    <div class="section">
+      <h2>基本情報・入手方法</h2>
+      <table>
+        <tr><th>出現章</th><td>第4章</td></tr>
+        <tr><th>入手方法</th><td>魔皇エラドーラ(Lv10) ＋ 邪帝トゲトゲ</td></tr>
+      </table>
+    </div>
+
+    <div class="section">
+      <h2>レベルごとのステータス</h2>
+      <table>
+        <thead>
+          <tr><th>レベル</th><th>HP</th><th>攻撃 (AT)</th><th>素早さ (SP)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Lv1</td><td>288〜305</td><td>77〜81</td><td>46〜49</td></tr>
+          <tr><td>Lv10</td><td>340〜360</td><td>90〜95</td><td>54〜58</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <h2>落とすアイテム</h2>
+      <table>
+        <thead>
+          <tr><th>アイテム名</th><th>区分</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>邪帝トゲトゲ</td><td>通常</td></tr>
+          <tr><td>噴炎の蹄鉄</td><td>レア</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <h2>覚える技のコスト（昇順）</h2>
+      <table>
+        <thead>
+          <tr><th>コスト</th><th>技名</th><th>効果・メモ</th></tr>
+        </thead>
+        <tbody id="moves-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    // ここに技を追加すると、自動でコスト昇順に並んで表示されます
+    const MOVES = [
+      { cost: 0, name: "ミス", note: "" },
+      { cost: 3, name: "会心の一撃", note: "単体物理" },
+      { cost: 1, name: "こうげき", note: "単体物理" },
+      { cost: 4, name: "必殺の一撃", note: "単体強物理" }
+    ];
+
+    const tbody = document.getElementById("moves-body");
+    MOVES
+      .slice()
+      .sort((a, b) => a.cost - b.cost)
+      .forEach(m => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><b>${m.cost}</b></td><td>${m.name}</td><td>${m.note}</td>`;
+        tbody.appendChild(tr);
+      });
+  </script>
+</body>
+</html>
