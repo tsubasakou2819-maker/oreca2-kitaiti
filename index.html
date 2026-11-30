@@ -2882,10 +2882,10 @@ function onWikiMoveNameInput() {
           if (++steps > 5000) return curPeeks;
           const nowDidFusion = didFusion || curPeeks > 0;
 
-          let bestNext = 0;
-          const tryNext = (nSlots, nItems, nEnemies, nAfterCC = afterCC, nDidFusion = nowDidFusion) => {
-            const val = dfs(nSlots, nItems, nEnemies, nAfterCC, nDidFusion);
-            if (val > bestNext) bestNext = val;
+          let bestTotal = curPeeks;
+          const tryNext = (nSlots, nItems, nEnemies, nAfterCC = afterCC, nDidFusion = nowDidFusion, skipCurPeeks = false) => {
+            const val = (skipCurPeeks ? 0 : curPeeks) + dfs(nSlots, nItems, nEnemies, nAfterCC, nDidFusion);
+            if (val > bestTotal) bestTotal = val;
           };
 
           // 遷移A: アイテム同士の合体（クラスチェンジ後は不可）
@@ -2923,6 +2923,7 @@ function onWikiMoveNameInput() {
           if (!afterCC) {
 
           // 遷移C: モンスター進化・合体（実行して素材消費 → 全抽選リセット）
+          // 遷移C: モンスター進化・合体（実行して素材消費 → 全抽選リセット）
           for (const [tName, tRecipes] of Object.entries(FUSION_RECIPES)) {
             for (const r of tRecipes) {
               const reqItem = r.item || null;
@@ -2930,12 +2931,16 @@ function onWikiMoveNameInput() {
               if (reqItem && itemIdx === -1) continue;
               const nItems = reqItem ? items.filter((_, k) => k !== itemIdx) : items;
 
-             if (!r.b) {
+              if (!r.b) {
                 for (let i = 0; i < slots.length; i++) {
                   const s = slots[i];
                   if (s.name === r.a && (!r.lv10A || s.lv >= 10)) {
                     const nSlots = slots.filter((_, k) => k !== i);
                     nSlots.push({ name: tName, lv: 1, changed: false });
+                    if (!r.item && !didFusion && curPeeks > 0) {
+                      // 戦闘直後（合体確認前）にクラスチェンジを先に行うルート
+                      tryNext(nSlots, nItems, enemies, false, false, true);
+                    }
                     tryNext(nSlots, nItems, enemies, !r.item ? nowDidFusion : afterCC, r.item ? true : nowDidFusion);
                   }
                 }
@@ -2993,8 +2998,8 @@ function onWikiMoveNameInput() {
           }
 
           const res = curPeeks + bestNext;
-          memo.set(key, res);
-          return res;
+          memo.set(key, bestTotal);
+          return bestTotal;
         };
 
         return dfs(initSlots, initItems, initEnemies);
