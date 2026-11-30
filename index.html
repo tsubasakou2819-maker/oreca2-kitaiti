@@ -3532,11 +3532,7 @@ function onWikiMoveNameInput() {
           trimmedIt[idx] = backup;
         }
       }
-      best.itCombo = trimmedIt;
-        box.innerHTML = `<strong>${targetName}</strong> の合体できる編成が見つかりませんでした。`;
-        return;
-      }
-
+      
       [1, 2, 3].forEach((n, idx) => {
         const u = best.pCombo[idx];
         const it = best.itCombo[idx];
