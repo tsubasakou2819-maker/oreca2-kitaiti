@@ -2832,12 +2832,11 @@ function onWikiMoveNameInput() {
         const memo = new Map();
         let steps = 0;
 
-        // ▼ ここが makeKey ▼
-        const makeKey = (slots, items, enemies, afterCC) => {
+        const makeKey = (slots, items, enemies, afterCC, didFusion) => {
           const sKey = slots.map(s => `${s.name}@${s.lv}${s.changed ? "c" : ""}`).sort().join(",");
           const iKey = items.join(",");
           const eKey = Object.entries(enemies).filter(([, c]) => c > 0).sort().map(([n, c]) => `${n}:${c}`).join(",");
-          return `${sKey}|${iKey}|${eKey}|${afterCC ? 1 : 0}`;
+          return `${sKey}|${iKey}|${eKey}|${afterCC ? 1 : 0}|${didFusion ? 1 : 0}`;
         };
 
         // 現在の状態（リセットなし）で targetName の抽選を何通り確認できるか
@@ -2876,15 +2875,16 @@ function onWikiMoveNameInput() {
           return total;
         };
 
-        const dfs = (slots, items, enemies, afterCC = false) => {
-          const key = makeKey(slots, items, enemies, afterCC);
+        const dfs = (slots, items, enemies, afterCC = false, didFusion = false) => {
+          const key = makeKey(slots, items, enemies, afterCC, didFusion);
           if (memo.has(key)) return memo.get(key);
           const curPeeks = afterCC ? 0 : countPeeks(slots, items, enemies);
           if (++steps > 5000) return curPeeks;
+          const nowDidFusion = didFusion || curPeeks > 0;
 
           let bestNext = 0;
-          const tryNext = (nSlots, nItems, nEnemies, nAfterCC = afterCC) => {
-            const val = dfs(nSlots, nItems, nEnemies, nAfterCC);
+          const tryNext = (nSlots, nItems, nEnemies, nAfterCC = afterCC, nDidFusion = nowDidFusion) => {
+            const val = dfs(nSlots, nItems, nEnemies, nAfterCC, nDidFusion);
             if (val > bestNext) bestNext = val;
           };
 
@@ -2936,7 +2936,7 @@ function onWikiMoveNameInput() {
                   if (s.name === r.a && (!r.lv10A || s.lv >= 10)) {
                     const nSlots = slots.filter((_, k) => k !== i);
                     nSlots.push({ name: tName, lv: 1, changed: false });
-                    tryNext(nSlots, nItems, enemies, !r.item);
+                    tryNext(nSlots, nItems, enemies, !r.item ? nowDidFusion : afterCC, r.item ? true : nowDidFusion);
                   }
                 }
               } else {
