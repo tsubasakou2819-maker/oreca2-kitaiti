@@ -2930,15 +2930,16 @@ function onWikiMoveNameInput() {
               if (reqItem && itemIdx === -1) continue;
               const nItems = reqItem ? items.filter((_, k) => k !== itemIdx) : items;
 
-              if (!r.b) {
+             if (!r.b) {
                 for (let i = 0; i < slots.length; i++) {
                   const s = slots[i];
                   if (s.name === r.a && (!r.lv10A || s.lv >= 10)) {
                     const nSlots = slots.filter((_, k) => k !== i);
                     nSlots.push({ name: tName, lv: 1, changed: false });
-                    tryNext(nSlots, nItems, enemies);
+                    tryNext(nSlots, nItems, enemies, !r.item);
                   }
                 }
+              }
               } else {
                 // 手持ち同士
                 for (let i = 0; i < slots.length; i++) {
