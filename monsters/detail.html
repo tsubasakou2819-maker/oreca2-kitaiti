@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>モンスター詳細 - オレカ2 Wiki</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      margin: 0;
+      padding: 16px;
+      line-height: 1.6;
+    }
+    .container { max-width: 820px; margin: 0 auto; }
+    .back-link {
+      display: inline-block;
+      color: #38bdf8;
+      text-decoration: none;
+      margin-bottom: 12px;
+      font-size: 14px;
+    }
+    h1 {
+      margin: 0 0 12px 0;
+      font-size: 22px;
+      border-bottom: 2px solid #38bdf8;
+      padding-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: bold;
+    }
+    .attr-火 { background: #7f1d1d; color: #fecaca; }
+    .attr-水 { background: #1e3a8a; color: #bfdbfe; }
+    .attr-土 { background: #78350f; color: #fde68a; }
+    .attr-風 { background: #14532d; color: #bbf7d0; }
+    .attr-不明, .attr-オレモン { background: #334155; color: #e2e8f0; }
+    .star { background: #334155; color: #fbbf24; }
+    .section {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .section h2 {
+      margin: 0 0 10px 0;
+      font-size: 15px;
+      color: #38bdf8;
+      border-left: 3px solid #38bdf8;
+      padding-left: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border: 1px solid #334155; padding: 7px 10px; text-align: left; }
+    th { background: #0f172a; color: #cbd5e1; white-space: nowrap; }
+    .muted { color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a class="back-link" href="../index.html">← 一覧に戻る</a>
+    <div id="content"><p class="muted">読み込み中...</p></div>
+  </div>
+
+  <script>
+    // ▼ ここにモンスターごとの追加情報（ドロップ・覚える技・メモ等）を書き足せます ▼
+    // 技は "こうげき" のように技名だけ書けば、index.html の MOVE_COSTS からコストを自動で持ってきます
+    const EXTRA_DATA = {
+      "トロル": {
+        drops: [
+          { name: "（アイテム名）", rarity: "通常" }
+        ],
+        moves: [
+          "ミス",
+          "こうげき",
+          { name: "宝石弾", note: "単体土属性物理" }
+        ],
+        stats: [
+          // index.html に載っていない Lv10 などを足したいときに書く
+          // { lv: 10, hp: "50〜53", at: "30〜32", sp: "15〜16" }
+        ],
+        methodNote: ""
+      }
+    };
+
+    const esc = (s) => String(s ?? "")
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    function extractExpr(html, regex, fallback) {
+      const m = html.match(regex);
+      if (!m) return fallback;
+      try {
+        return (new Function("return (" + m[1] + ");"))();
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    async function loadDetail() {
+      const params = new URLSearchParams(location.search);
+      const name = params.get("name") || "";
+      const content = document.getElementById("content");
+
+      if (!name) {
+        content.innerHTML = `<p class="muted">モンスターが指定されていません。</p>`;
+        return;
+      }
+      document.title = `${name} - オレカ2 Wiki`;
+
+      let html = "";
+      try {
+        const res = await fetch("../index.html");
+        if (res.ok) html = await res.text();
+      } catch (_) {}
+
+      const MONSTER_STATS = extractExpr(html, /const MONSTER_STATS\s*=\s*(\{[\s\S]*?\n\s*\});/, {});
+      const ALL_STARS = extractExpr(html, /window\.ALL_MONSTER_STARS\s*=\s*(\{[\s\S]*?\});/, {});
+      const FUSION_RECIPES = extractExpr(html, /const FUSION_RECIPES\s*=\s*(\{[\s\S]*?\n\s*\});/, {});
+      const ILLUST_ITEMS = extractExpr(html, /const ILLUST_CHANGE_ITEMS\s*=\s*(\{[\s\S]*?\n\s*\});/, {});
+      const MOVE_COSTS = extractExpr(html, /const MOVE_COSTS\s*=\s*(\[[\s\S]*?\]);/, []);
+
+      const fireSet = new Set(extractExpr(html, /\bFIRE:\s*new Set\((\[[^\]]+\])\)/, []));
+      const waterSet = new Set(extractExpr(html, /\bWATER:\s*new Set\((\[[^\]]+\])\)/, []));
+      const earthSet = new Set(extractExpr(html, /\bEARTH:\s*new Set\((\[[^\]]+\])\)/, []));
+      const windSet = new Set(extractExpr(html, /\bWIND:\s*new Set\((\[[^\]]+\])\)/, []));
+
+      const extra = EXTRA_DATA[name] || {};
+      let attr = extra.attr || "不明";
+      if (attr === "不明") {
+        if (fireSet.has(name)) attr = "火";
+        else if (waterSet.has(name)) attr = "水";
+        else if (earthSet.has(name)) attr = "土";
+        else if (windSet.has(name)) attr = "風";
+      }
+      const star = extra.star || ALL_STARS[name] || "?";
+
+      // index.html の SQL 文から章と基本入手方法を取得
+      let chapter = extra.chapter || "-";
+      let method = "-";
+      const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const sqlMatch = html.match(new RegExp(`\\(\\d+,\\s*'${escapedName}',\\s*'([^']+)',\\s*'([^']+)'`));
+      if (sqlMatch) {
+        if (chapter === "-") chapter = sqlMatch[1];
+        method = sqlMatch[2];
+      }
+
+      // 敵チームとしての出現章・クラス帯を取得
+      const appearSet = new Set();
+      const teamRe = /\('([^']+)','([^']+)','([^']+)','([^']+)','([^']+)'\)/g;
+      let tm;
+      while ((tm = teamRe.exec(html)) !== null) {
+        if (tm[3] === name || tm[4] === name || tm[5] === name) {
+          appearSet.add(`${tm[1]} (★${tm[2]})`);
+        }
+      }
+
+      // ステータス行を組み立て（index.html のデータ + EXTRA_DATA）
+      const st = MONSTER_STATS[name];
+      const statRows = [];
+      if (st && st.hp) {
+        Object.keys(st.hp).sort((a, b) => Number(a) - Number(b)).forEach(lv => {
+          const rng = (arr) => arr && arr.length ? (arr[0] === arr[arr.length - 1] ? `${arr[0]}` : `${arr[0]}〜${arr[arr.length - 1]}`) : "-";
+          statRows.push(`
+            <tr>
+              <td>Lv${esc(lv)}</td>
+              <td>${rng(st.hp[lv])}</td>
+              <td>${rng(st.at?.[lv])}</td>
+              <td>${rng(st.sp?.[lv])}</td>
+            </tr>
+          `);
+        });
+      }
+      (extra.stats || []).forEach(s => {
+        statRows.push(`<tr><td>Lv${esc(s.lv)}</td><td>${esc(s.hp)}</td><td>${esc(s.at)}</td><td>${esc(s.sp)}</td></tr>`);
+      });
+
+      // 合体レシピ・イラチェン
+      const recipes = FUSION_RECIPES[name] || [];
+      const recipeList = recipes.map(r => {
+        const a = `${esc(r.a)}${r.lv10A ? "(Lv10)" : ""}`;
+        const b = r.b ? ` ＋ ${esc(r.b)}${r.lv10B ? "(Lv10)" : ""}` : "";
+        const it = r.item ? ` ＋ ${esc(r.item)}` : "";
+        return `<li>${a}${b}${it}</li>`;
+      }).join("");
+      const illust = ILLUST_ITEMS[name] || [];
+
+      // ドロップアイテム
+      const dropsHtml = (extra.drops || []).map(d => `
+        <tr><td>${esc(d.name)}</td><td>${esc(d.rarity || "通常")}</td></tr>
+      `).join("") || `<tr><td colspan="2" class="muted">未登録（EXTRA_DATA に追加できます）</td></tr>`;
+
+      // 覚える技（技名だけなら MOVE_COSTS からコスト自動取得して昇順ソート）
+      const normalizedMoves = (extra.moves || []).map(m => {
+        const obj = typeof m === "string" ? { name: m } : m;
+        const found = MOVE_COSTS.find(x => x.name === obj.name);
+        const cost = obj.cost !== undefined ? obj.cost : (found ? found.cost : null);
+        const color = found ? found.color : "";
+        const note = obj.note !== undefined ? obj.note : (color ? (found.note ? `${color} / ${found.note}` : color) : "");
+        return { name: obj.name, cost, note };
+      }).sort((a, b) => (a.cost ?? 999) - (b.cost ?? 999) || String(a.name).localeCompare(String(b.name), "ja"));
+
+      const movesHtml = normalizedMoves.map(m => `
+        <tr><td><b>${m.cost === null ? "??" : esc(m.cost)}</b></td><td>${esc(m.name)}</td><td>${esc(m.note)}</td></tr>
+      `).join("") || `<tr><td colspan="3" class="muted">未登録（EXTRA_DATA に技名を追加するとコスト昇順で表示されます）</td></tr>`;
+
+      content.innerHTML = `
+        <h1>
+          <span>${esc(name)}</span>
+          <span class="badge attr-${esc(attr)}">${esc(attr)}属性</span>
+          <span class="badge star">★${esc(star)}</span>
+        </h1>
+
+        <div class="section">
+          <h2>基本情報・入手方法</h2>
+          <table>
+            <tr><th>出現章</th><td>${esc(chapter)}（${esc(method)}）</td></tr>
+            <tr><th>敵としての出現</th><td>${appearSet.size ? esc([...appearSet].join("、")) : '<span class="muted">通常出現なし</span>'}</td></tr>
+            ${illust.length ? `<tr><th>イラストチェンジ</th><td>${esc(illust.join("、"))}</td></tr>` : ""}
+            ${recipeList ? `<tr><th>合体レシピ</th><td><ul style="margin:0; padding-left:18px;">${recipeList}</ul></td></tr>` : ""}
+            ${extra.methodNote ? `<tr><th>補足メモ</th><td>${esc(extra.methodNote)}</td></tr>` : ""}
+          </table>
+        </div>
+
+        <div class="section">
+          <h2>レベルごとのステータス</h2>
+          <table>
+            <thead><tr><th>レベル</th><th>HP</th><th>攻撃 (AT)</th><th>素早さ (SP)</th></tr></thead>
+            <tbody>${statRows.join("") || '<tr><td colspan="4" class="muted">未登録</td></tr>'}</tbody>
+          </table>
+        </div>
+
+        <div class="section">
+          <h2>落とすアイテム</h2>
+          <table>
+            <thead><tr><th>アイテム名</th><th>区分</th></tr></thead>
+            <tbody>${dropsHtml}</tbody>
+          </table>
+        </div>
+
+        <div class="section">
+          <h2>覚える技のコスト（昇順）</h2>
+          <table>
+            <thead><tr><th>コスト</th><th>技名</th><th>効果・メモ</th></tr></thead>
+            <tbody>${movesHtml}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    loadDetail();
+  </script>
+</body>
+</html>
