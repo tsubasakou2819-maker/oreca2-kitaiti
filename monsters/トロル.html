@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>モンスター名 - オレカ2 Wiki</title>
+  <title>トロル - オレカ2 Wiki</title>
   <style>
     body {
       font-family: sans-serif;
@@ -13,10 +13,7 @@
       padding: 16px;
       line-height: 1.6;
     }
-    .container {
-      max-width: 800px;
-      margin: 0 auto;
-    }
+    .container { max-width: 800px; margin: 0 auto; }
     .back-link {
       display: inline-block;
       color: #38bdf8;
@@ -59,21 +56,9 @@
       border-left: 3px solid #38bdf8;
       padding-left: 8px;
     }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-    th, td {
-      border: 1px solid #334155;
-      padding: 7px 10px;
-      text-align: left;
-    }
-    th {
-      background: #0f172a;
-      color: #cbd5e1;
-      white-space: nowrap;
-    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border: 1px solid #334155; padding: 7px 10px; text-align: left; }
+    th { background: #0f172a; color: #cbd5e1; white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -81,17 +66,16 @@
     <a class="back-link" href="../index.html">← 一覧に戻る</a>
 
     <h1>
-      <span>モンスター名</span>
-      <!-- attr-火 / attr-水 / attr-土 / attr-風 に変更 -->
-      <span class="badge attr-火">火属性</span>
-      <span class="badge star">★4</span>
+      <span>トロル</span>
+      <span class="badge attr-土">土属性</span>
+      <span class="badge star">★1</span>
     </h1>
 
     <div class="section">
       <h2>基本情報・入手方法</h2>
       <table>
-        <tr><th>出現章</th><td>第4章</td></tr>
-        <tr><th>入手方法</th><td>魔皇エラドーラ(Lv10) ＋ 邪帝トゲトゲ</td></tr>
+        <tr><th>出現章</th><td>序章</td></tr>
+        <tr><th>入手方法</th><td>バトルで入手（クラス合計 3〜6）</td></tr>
       </table>
     </div>
 
@@ -102,8 +86,8 @@
           <tr><th>レベル</th><th>HP</th><th>攻撃 (AT)</th><th>素早さ (SP)</th></tr>
         </thead>
         <tbody>
-          <tr><td>Lv1</td><td>288〜305</td><td>77〜81</td><td>46〜49</td></tr>
-          <tr><td>Lv10</td><td>340〜360</td><td>90〜95</td><td>54〜58</td></tr>
+          <tr><td>Lv1</td><td>42〜44</td><td>25〜26</td><td>12〜13</td></tr>
+          <tr><td>Lv2</td><td>43〜45</td><td>25〜27</td><td>12〜13</td></tr>
         </tbody>
       </table>
     </div>
@@ -115,8 +99,7 @@
           <tr><th>アイテム名</th><th>区分</th></tr>
         </thead>
         <tbody>
-          <tr><td>邪帝トゲトゲ</td><td>通常</td></tr>
-          <tr><td>噴炎の蹄鉄</td><td>レア</td></tr>
+          <tr><td>（ここにアイテム名）</td><td>通常</td></tr>
         </tbody>
       </table>
     </div>
@@ -133,12 +116,10 @@
   </div>
 
   <script>
-    // ここに技を追加すると、自動でコスト昇順に並んで表示されます
     const MOVES = [
       { cost: 0, name: "ミス", note: "" },
-      { cost: 3, name: "会心の一撃", note: "単体物理" },
-      { cost: 1, name: "こうげき", note: "単体物理" },
-      { cost: 4, name: "必殺の一撃", note: "単体強物理" }
+      { cost: 1.0, name: "こうげき", note: "単体物理" },
+      { cost: 2.6, name: "宝石弾", note: "単体土属性物理" }
     ];
 
     const tbody = document.getElementById("moves-body");
