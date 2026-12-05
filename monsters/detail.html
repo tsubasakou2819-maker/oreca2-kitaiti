@@ -122,6 +122,7 @@
       const ILLUST_ITEMS = extractExpr(html, /const ILLUST_CHANGE_ITEMS\s*=\s*(\{[\s\S]*?\n\s*\});/, {});
       const MOVE_COSTS = extractExpr(html, /const MOVE_COSTS\s*=\s*(\[[\s\S]*?\]);/, []);
       const MONSTER_DROPS = extractExpr(html, /const MONSTER_DROPS\s*=\s*(\{[\s\S]*?\n\s*\});/, {});
+      const MONSTER_MOVES = extractExpr(html, /const MONSTER_MOVES\s*=\s*(\{[\s\S]*?\n\s*\});/, {});
 
       const fireSet = new Set(extractExpr(html, /\bFIRE:\s*new Set\((\[[^\]]+\])\)/, []));
       const waterSet = new Set(extractExpr(html, /\bWATER:\s*new Set\((\[[^\]]+\])\)/, []));
@@ -221,7 +222,7 @@
       }
       const fmtDrops = (arr) => arr.length ? arr.map(esc).join("、") : '<span class="muted">未登録</span>';
       // 覚える技（技名だけなら MOVE_COSTS からコスト自動取得して昇順ソート）
-      const normalizedMoves = (extra.moves || []).map(m => {
+      const normalizedMoves = (extra.moves || MONSTER_MOVES[name] || []).map(m => {
         const obj = typeof m === "string" ? { name: m } : m;
         const found = MOVE_COSTS.find(x => x.name === obj.name);
         const cost = obj.cost !== undefined ? obj.cost : (found ? found.cost : null);
