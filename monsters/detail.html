@@ -161,15 +161,34 @@
         }
       }
 
-      // ▼ 165〜183行目のここ（下のブロック丸ごと）を差し替え ▼
-      const st = MONSTER_STATS[name];
-      ...
-      (extra.stats || []).forEach(s => {
-        statRows.push(...);
-      });
-      // ▲ ここまでをさきほどの buildStatTable 〜 allStatsHtml に差し替え ▲
-
-      // 合体レシピ・イラチェン（← この行はそのまま残す）
+      // ステータス表（Lv1〜Lv10 × A〜F）を組み立て（index.html + EXTRA_DATA）
+      const st = MONSTER_STATS[name] || {};
+      const buildStatTable = (statKey, label) => {
+        const merged = { ...(st[statKey] || {}), ...(extra[statKey] || {}) };
+        let rows = "";
+        for (let lv = 1; lv <= 10; lv++) {
+          const arr = merged[lv];
+          const cells = arr && arr.length === 6
+            ? [5, 4, 3, 2, 1, 0].map(i => `<td>${esc(arr[i])}</td>`).join("")
+            : `<td colspan="6" class="muted">未登録</td>`;
+          rows += `<tr><th>Lv${lv}</th>${cells}</tr>`;
+        }
+        return `
+          <h3 style="margin:12px 0 6px; font-size:13px; color:#fbbf24;">${label}</h3>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr><th>Lv</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        `;
+      };
+      const allStatsHtml =
+        buildStatTable("hp", "HP") +
+        buildStatTable("at", "攻撃 (AT)") +
+        buildStatTable("sp", "素早さ (SP)");
       // 合体レシピ・イラチェン
       const recipes = FUSION_RECIPES[name] || [];
       const recipeList = recipes.map(r => {
