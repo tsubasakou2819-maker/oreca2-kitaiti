@@ -82,10 +82,9 @@
           "こうげき",
           { name: "宝石弾", note: "単体土属性物理" }
         ],
-        stats: [
-          // index.html に載っていない Lv10 などを足したいときに書く
-          // { lv: 10, hp: "50〜53", at: "30〜32", sp: "15〜16" }
-        ],
+        hp: {},
+        at: {},
+        sp: {},
         methodNote: ""
       }
     };
@@ -162,26 +161,15 @@
         }
       }
 
-      // ステータス行を組み立て（index.html のデータ + EXTRA_DATA）
+      // ▼ 165〜183行目のここ（下のブロック丸ごと）を差し替え ▼
       const st = MONSTER_STATS[name];
-      const statRows = [];
-      if (st && st.hp) {
-        Object.keys(st.hp).sort((a, b) => Number(a) - Number(b)).forEach(lv => {
-          const rng = (arr) => arr && arr.length ? (arr[0] === arr[arr.length - 1] ? `${arr[0]}` : `${arr[0]}〜${arr[arr.length - 1]}`) : "-";
-          statRows.push(`
-            <tr>
-              <td>Lv${esc(lv)}</td>
-              <td>${rng(st.hp[lv])}</td>
-              <td>${rng(st.at?.[lv])}</td>
-              <td>${rng(st.sp?.[lv])}</td>
-            </tr>
-          `);
-        });
-      }
+      ...
       (extra.stats || []).forEach(s => {
-        statRows.push(`<tr><td>Lv${esc(s.lv)}</td><td>${esc(s.hp)}</td><td>${esc(s.at)}</td><td>${esc(s.sp)}</td></tr>`);
+        statRows.push(...);
       });
+      // ▲ ここまでをさきほどの buildStatTable 〜 allStatsHtml に差し替え ▲
 
+      // 合体レシピ・イラチェン（← この行はそのまま残す）
       // 合体レシピ・イラチェン
       const recipes = FUSION_RECIPES[name] || [];
       const recipeList = recipes.map(r => {
@@ -229,12 +217,10 @@
           </table>
         </div>
 
+        // ▼ 232〜238行目のここを差し替え ▼
         <div class="section">
-          <h2>レベルごとのステータス</h2>
-          <table>
-            <thead><tr><th>レベル</th><th>HP</th><th>攻撃 (AT)</th><th>素早さ (SP)</th></tr></thead>
-            <tbody>${statRows.join("") || '<tr><td colspan="4" class="muted">未登録</td></tr>'}</tbody>
-          </table>
+          <h2>レベルごとのステータス（Lv1〜10 / A〜F）</h2>
+          ${allStatsHtml}
         </div>
 
         <div class="section">
