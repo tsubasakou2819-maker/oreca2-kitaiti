@@ -164,14 +164,37 @@
       const st = MONSTER_STATS[name] || {};
       const buildStatTable = (statKey, label) => {
         const merged = { ...(st[statKey] || {}), ...(extra[statKey] || {}) };
+        const lv1 = merged[1];
         let rows = "";
         for (let lv = 1; lv <= 10; lv++) {
           const arr = merged[lv];
-          const cells = arr && arr.length === 6
-            ? [5, 4, 3, 2, 1, 0].map(i => `<td>${esc(arr[i])}</td>`).join("")
-            : `<td colspan="6" class="muted">未登録</td>`;
+          let cells;
+          if (arr && arr.length === 6) {
+            // 確定値（index.html または EXTRA_DATA に登録済みの数値）
+            cells = [5, 4, 3, 2, 1, 0].map(i => `<td>${esc(arr[i])}</td>`).join("");
+          } else if (lv1 && lv1.length === 6) {
+            // 未確定（Lv1から1レベル約+2%で仮計算）
+            cells = [5, 4, 3, 2, 1, 0].map(i => {
+              const est = Math.round(lv1[i] * (1 + 0.02 * (lv - 1)));
+              return `<td class="muted">~${est}</td>`;
+            }).join("");
+          } else {
+            cells = `<td colspan="6" class="muted">未登録</td>`;
+          }
           rows += `<tr><th>Lv${lv}</th>${cells}</tr>`;
         }
+        return `
+          <h3 style="margin:12px 0 6px; font-size:13px; color:#fbbf24;">${label}</h3>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr><th>Lv</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        `;
+      };
         return `
           <h3 style="margin:12px 0 6px; font-size:13px; color:#fbbf24;">${label}</h3>
           <div style="overflow-x:auto;">
