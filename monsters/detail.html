@@ -115,7 +115,7 @@
 
       let html = "";
       try {
-        const res = await fetch("../index.html");
+        const res = await fetch("../index.html?v=" + Date.now(), { cache: "no-store" });
         if (res.ok) html = await res.text();
       } catch (_) {}
 
