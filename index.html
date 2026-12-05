@@ -2680,7 +2680,7 @@ function onWikiMoveNameInput() {
           rowsHtml += `
             <tr>
               <td>
-                <button class="star-btn" style="color: ${starColor};" onclick="toggleMark(${id}, ${marked})">${star}</button><a href="monsters/${encodeURIComponent(name)}.html" style="color: #f8fafc; text-decoration: underline;">${name}</a>
+                <button class="star-btn" style="color: ${starColor};" onclick="toggleMark(${id}, ${marked})">${star}</button><a href="monsters/detail.html?name=${encodeURIComponent(name)}" style="color: #f8fafc; text-decoration: underline;">${name}</a>
                 <small style="color: #94a3b8;">
                   ${c} / ${methodHtml}
                   ${canFusion ? ` <button type="button" onclick="findBestParty('${name.replace(/'/g, "\\'")}', ${isBoss})" style="margin-left:4px; padding:1px 6px; font-size:11px; background:#0284c7; color:#fff; border:none; border-radius:4px; cursor:pointer;">最強編成</button>` : ""}
