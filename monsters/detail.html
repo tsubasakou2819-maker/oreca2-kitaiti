@@ -121,6 +121,7 @@
       const FUSION_RECIPES = extractExpr(html, /const FUSION_RECIPES\s*=\s*(\{[\s\S]*?\n\s*\});/, {});
       const ILLUST_ITEMS = extractExpr(html, /const ILLUST_CHANGE_ITEMS\s*=\s*(\{[\s\S]*?\n\s*\});/, {});
       const MOVE_COSTS = extractExpr(html, /const MOVE_COSTS\s*=\s*(\[[\s\S]*?\]);/, []);
+      const MONSTER_DROPS = extractExpr(html, /const MONSTER_DROPS\s*=\s*(\{[\s\S]*?\n\s*\});/, {});
 
       const fireSet = new Set(extractExpr(html, /\bFIRE:\s*new Set\((\[[^\]]+\])\)/, []));
       const waterSet = new Set(extractExpr(html, /\bWATER:\s*new Set\((\[[^\]]+\])\)/, []));
@@ -206,16 +207,17 @@
       const illust = ILLUST_ITEMS[name] || [];
 
      // ドロップアイテム（通常とレアを分けて表示）
+      const dropsSrc = extra.drops || MONSTER_DROPS[name];
       let normalDrops = [];
       let rareDrops = [];
-      if (Array.isArray(extra.drops)) {
-        extra.drops.forEach(d => {
+      if (Array.isArray(dropsSrc)) {
+        dropsSrc.forEach(d => {
           if (d.rarity === "レア") rareDrops.push(d.name);
           else normalDrops.push(d.name);
         });
-      } else if (extra.drops && typeof extra.drops === "object") {
-        normalDrops = extra.drops.normal || [];
-        rareDrops = extra.drops.rare || [];
+      } else if (dropsSrc && typeof dropsSrc === "object") {
+        normalDrops = dropsSrc.normal || [];
+        rareDrops = dropsSrc.rare || [];
       }
       const fmtDrops = (arr) => arr.length ? arr.map(esc).join("、") : '<span class="muted">未登録</span>';
       // 覚える技（技名だけなら MOVE_COSTS からコスト自動取得して昇順ソート）
