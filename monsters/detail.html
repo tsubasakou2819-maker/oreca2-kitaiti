@@ -123,6 +123,12 @@
         return fallback;
       }
     }
+    // ▼ コマンドサンプルの最大値（キャラ別実測データ） ▼
+      const REEL_CAPS = {
+        "邪帝エラドーラ": [17.0, 22.0, 24.8, 32.4],
+        "大魔王ソジュ": [14.0, 19.0, 26.0, 31.6]
+        // ここに他モンスターも追加していけます
+      };
 
     async function loadDetail() {
       const params = new URLSearchParams(location.search);
@@ -259,8 +265,8 @@
       const movesHtml = normalizedMoves.map(m => `
         <tr><td><b>${m.cost === null ? "??" : esc(m.cost)}</b></td><td>${esc(m.name)}</td><td>${esc(m.note)}</td></tr>
       `).join("") || `<tr><td colspan="3" class="muted">未登録（EXTRA_DATA に技名を追加するとコスト昇順で表示されます）</td></tr>`;
-      // ▼ 全モンスターの技データ(MONSTER_MOVES + MOVE_COSTS)からコマ潜リールキャパを自動推定 ▼
-      // ▼ モンスターごとの技コスト（MONSTER_MOVES + MOVE_COSTS）から固有のコマ潜キャパを推定 ▼
+
+      // ▼ モンスターごとの技コストから固有のコマ潜キャパを推定 ▼
       const nonMoveSkills = normalizedMoves
         .filter(m => m.cost !== null && m.cost > 0 && !String(m.name).includes("→") && !String(m.name).startsWith("ためる"))
         .sort((a, b) => b.cost - a.cost);
@@ -268,12 +274,10 @@
       const maxSkillCost = nonMoveSkills.length ? nonMoveSkills[0].cost : 4.0;
       const secondSkillCost = nonMoveSkills.length >= 2 ? nonMoveSkills[1].cost : maxSkillCost;
 
-      // ★数とキャラ固有の技コストから、各リールの推定中心値を算出（表示は±0.5幅）
       function estimateMonsterReelCaps(starNum) {
         const s = Math.min(4, Math.max(1, Number(starNum) || 4));
         const round1 = (v) => Math.round(v * 10) / 10;
 
-        // キャラの主力技の重さから最終リール中心値を算出
         let finalCenter;
         if (s === 1) {
           finalCenter = Math.min(16.5, Math.max(12.5, maxSkillCost * 3.5 + 2.0));
@@ -286,14 +290,7 @@
         }
         finalCenter = round1(finalCenter);
 
-        // 最終リールから手前リールへの標準ステップ差
-        const stepDown = {
-          1: [],
-          2: [4.2],
-          3: [3.8, 3.8],
-          4: [3.3, 3.3, 4.0]
-        }[s];
-
+        const stepDown = { 1: [], 2: [4.2], 3: [3.8, 3.8], 4: [3.3, 3.3, 4.0] }[s];
         const centers = new Array(s);
         centers[s - 1] = finalCenter;
         for (let i = s - 2; i >= 0; i--) {
@@ -426,14 +423,25 @@
                 <td>${esc(best.data.moves.join(" / "))}${unk}<span class="muted">${esc(br)}</span></td>
               </tr>`;
           } else {
-            const est = estList[r - 1] || estList[estList.length - 1];
-            const autoEx = buildAutoSample(r, starNum, est.center);
-            rows += `
-              <tr>
-                <th>${r}リール</th>
-                <td>約 <b>${est.min.toFixed(1)} 〜 ${est.max.toFixed(1)}</b></td>
-                <td>構成例(計${autoEx.sum.toFixed(1)}): ${esc(autoEx.slots.join(" / "))}</td>
-              </tr>`;
+            const fixed = REEL_CAPS[name] && REEL_CAPS[name][r - 1];
+            if (fixed !== undefined) {
+              const autoEx = buildAutoSample(r, starNum, fixed);
+              rows += `
+                <tr>
+                  <th>${r}リール</th>
+                  <td><b>${Number(fixed).toFixed(1)}</b> <span class="muted">(サンプル最大)</span></td>
+                  <td>構成例(計${autoEx.sum.toFixed(1)}): ${esc(autoEx.slots.join(" / "))}</td>
+                </tr>`;
+            } else {
+              const est = estList[r - 1] || estList[estList.length - 1];
+              const autoEx = buildAutoSample(r, starNum, est.max);
+              rows += `
+                <tr>
+                  <th>${r}リール</th>
+                  <td>約 <b>${est.max.toFixed(1)}</b> <span class="muted">(目安)</span></td>
+                  <td>構成例(計${autoEx.sum.toFixed(1)}): ${esc(autoEx.slots.join(" / "))}</td>
+                </tr>`;
+            }
           }
         }
         return rows;
@@ -488,6 +496,7 @@
             </table>
           </div>
         </details>
+
         <details class="section">
           <summary><h2>コマ潜時のリールキャパ目安（★${esc(star)}）</h2></summary>
           <div class="section-body">
@@ -505,10 +514,8 @@
           </div>
         </details>
       `;
-    }
 
-    loadDetail();
-    const calcBtn = document.getElementById("calc-sample-btn");
+      const calcBtn = document.getElementById("calc-sample-btn");
       const sampleInput = document.getElementById("sample-input");
       const reelCapTbody = document.getElementById("reel-cap-tbody");
       if (calcBtn && sampleInput && reelCapTbody) {
@@ -516,6 +523,9 @@
           reelCapTbody.innerHTML = renderReelCapRows(sampleInput.value);
         });
       }
+    }
+
+    loadDetail();
   </script>
 </body>
 </html>
