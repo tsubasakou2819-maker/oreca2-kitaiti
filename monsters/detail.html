@@ -43,19 +43,44 @@
     .attr-風 { background: #14532d; color: #bbf7d0; }
     .attr-不明, .attr-オレモン { background: #334155; color: #e2e8f0; }
     .star { background: #334155; color: #fbbf24; }
-    .section {
+    details.section {
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 8px;
       padding: 14px;
       margin-bottom: 14px;
     }
-    .section h2 {
-      margin: 0 0 10px 0;
+    details.section summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      user-select: none;
+    }
+    details.section summary::-webkit-details-marker {
+      display: none;
+    }
+    details.section summary::after {
+      content: "▶";
+      font-size: 12px;
+      color: #94a3b8;
+      transition: transform 0.15s ease;
+    }
+    details.section[open] summary::after {
+      transform: rotate(90deg);
+      color: #38bdf8;
+    }
+    details.section summary h2 {
+      margin: 0;
       font-size: 15px;
       color: #38bdf8;
       border-left: 3px solid #38bdf8;
       padding-left: 8px;
+    }
+    details.section .section-body {
+      margin-top: 10px;
+    }g-left: 8px;
     }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { border: 1px solid #334155; padding: 7px 10px; text-align: left; }
@@ -242,37 +267,45 @@
           <span class="badge star">★${esc(star)}</span>
         </h1>
 
-        <div class="section">
-          <h2>基本情報・入手方法</h2>
-          <table>
-            <tr><th>出現章</th><td>${esc(chapter)}（${esc(method)}）</td></tr>
-            <tr><th>敵としての出現</th><td>${appearSet.size ? esc([...appearSet].join("、")) : '<span class="muted">通常出現なし</span>'}</td></tr>
-            ${illust.length ? `<tr><th>イラストチェンジ</th><td>${esc(illust.join("、"))}</td></tr>` : ""}
-            ${recipeList ? `<tr><th>合体レシピ</th><td><ul style="margin:0; padding-left:18px;">${recipeList}</ul></td></tr>` : ""}
-            ${extra.methodNote ? `<tr><th>補足メモ</th><td>${esc(extra.methodNote)}</td></tr>` : ""}
-          </table>
-        </div>
+        <details class="section">
+          <summary><h2>基本情報・入手方法</h2></summary>
+          <div class="section-body">
+            <table>
+              <tr><th>出現章</th><td>${esc(chapter)}（${esc(method)}）</td></tr>
+              <tr><th>敵としての出現</th><td>${appearSet.size ? esc([...appearSet].join("、")) : '<span class="muted">通常出現なし</span>'}</td></tr>
+              ${illust.length ? `<tr><th>イラストチェンジ</th><td>${esc(illust.join("、"))}</td></tr>` : ""}
+              ${recipeList ? `<tr><th>合体レシピ</th><td><ul style="margin:0; padding-left:18px;">${recipeList}</ul></td></tr>` : ""}
+              ${extra.methodNote ? `<tr><th>補足メモ</th><td>${esc(extra.methodNote)}</td></tr>` : ""}
+            </table>
+          </div>
+        </details>
 
-        <div class="section">
-          <h2>レベルごとのステータス（Lv1〜10 / A〜F）</h2>
-          ${allStatsHtml}
-        </div>
+        <details class="section">
+          <summary><h2>レベルごとのステータス（Lv1〜10 / A〜F）</h2></summary>
+          <div class="section-body">
+            ${allStatsHtml}
+          </div>
+        </details>
 
-        <div class="section">
-          <h2>落とすアイテム</h2>
-          <table>
-            <tr><th>通常ドロップ</th><td>${fmtDrops(normalDrops)}</td></tr>
-            <tr><th>レアドロップ</th><td>${fmtDrops(rareDrops)}</td></tr>
-          </table>
-        </div>
+        <details class="section">
+          <summary><h2>落とすアイテム</h2></summary>
+          <div class="section-body">
+            <table>
+              <tr><th>通常ドロップ</th><td>${fmtDrops(normalDrops)}</td></tr>
+              <tr><th>レアドロップ</th><td>${fmtDrops(rareDrops)}</td></tr>
+            </table>
+          </div>
+        </details>
 
-        <div class="section">
-          <h2>覚える技のコスト（昇順）</h2>
-          <table>
-            <thead><tr><th>コスト</th><th>技名</th><th>効果・メモ</th></tr></thead>
-            <tbody>${movesHtml}</tbody>
-          </table>
-        </div>
+        <details class="section">
+          <summary><h2>覚える技のコスト（昇順）</h2></summary>
+          <div class="section-body">
+            <table>
+              <thead><tr><th>コスト</th><th>技名</th><th>効果・メモ</th></tr></thead>
+              <tbody>${movesHtml}</tbody>
+            </table>
+          </div>
+        </details>
       `;
     }
 
