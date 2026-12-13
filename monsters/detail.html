@@ -468,10 +468,34 @@
             </table>
           </div>
         </details>
+        <details class="section">
+          <summary><h2>コマ潜時のリールキャパ目安（★${esc(star)}）</h2></summary>
+          <div class="section-body">
+            <table>
+              <thead><tr><th>リール</th><th>キャパ目安</th><th>算出元（技構成 / 備考）</th></tr></thead>
+              <tbody id="reel-cap-tbody">${reelCapRows}</tbody>
+            </table>
+            <div style="margin-top:12px;">
+              <label for="sample-input" class="muted" style="display:block; font-size:12px; margin-bottom:4px;">
+                コマンドサンプル表（Wikiからコピペして「計算」を押すと即反映されます）
+              </label>
+              <textarea id="sample-input" rows="5" style="width:100%; box-sizing:border-box; background:#0f172a; color:#f8fafc; border:1px solid #334155; border-radius:6px; padding:8px; font-size:12px; font-family:monospace;" placeholder="＃&#9;★☆☆☆&#9;★★☆☆&#9;★★★☆&#9;★★★★&#10;1&#9;(省略)&#9;ほほえんでいる&#9;...">${esc(initialSample)}</textarea>
+              <button id="calc-sample-btn" type="button" style="margin-top:6px; background:#0284c7; color:#fff; border:none; border-radius:6px; padding:6px 14px; font-size:12px; font-weight:bold; cursor:pointer;">サンプルから計算</button>
+            </div>
+          </div>
+        </details>
       `;
     }
 
     loadDetail();
+    const calcBtn = document.getElementById("calc-sample-btn");
+      const sampleInput = document.getElementById("sample-input");
+      const reelCapTbody = document.getElementById("reel-cap-tbody");
+      if (calcBtn && sampleInput && reelCapTbody) {
+        calcBtn.addEventListener("click", () => {
+          reelCapTbody.innerHTML = renderReelCapRows(sampleInput.value);
+        });
+      }
   </script>
 </body>
 </html>
