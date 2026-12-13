@@ -259,6 +259,168 @@
       const movesHtml = normalizedMoves.map(m => `
         <tr><td><b>${m.cost === null ? "??" : esc(m.cost)}</b></td><td>${esc(m.name)}</td><td>${esc(m.note)}</td></tr>
       `).join("") || `<tr><td colspan="3" class="muted">未登録（EXTRA_DATA に技名を追加するとコスト昇順で表示されます）</td></tr>`;
+      // ▼ 全モンスターの技データ(MONSTER_MOVES + MOVE_COSTS)からコマ潜リールキャパを自動推定 ▼
+      const REEL_CAP_BASE = {
+        1: [{ min: 13.0, max: 16.0 }],
+        2: [{ min: 14.5, max: 17.0 }, { min: 18.5, max: 21.5 }],
+        3: [{ min: 16.0, max: 18.5 }, { min: 20.0, max: 23.0 }, { min: 24.0, max: 27.5 }],
+        4: [{ min: 17.5, max: 19.5 }, { min: 21.5, max: 24.5 }, { min: 25.0, max: 28.5 }, { min: 29.0, max: 33.0 }]
+      };
+
+      // そのキャラの覚える技から非移動技・移動技を抽出
+      const nonMoveSkills = normalizedMoves
+        .filter(m => m.cost !== null && m.cost > 0 && !String(m.name).includes("→") && !String(m.name).startsWith("ためる"))
+        .sort((a, b) => b.cost - a.cost);
+      const maxSkillCost = nonMoveSkills.length ? nonMoveSkills[0].cost : 4.0;
+
+      // 移動技の取得（1→2, 2→3, 3→4）
+      const moveUpCost = { 1: 3.0, 2: 4.0, 3: 5.0 };
+      const getMoveUpName = (r) => {
+        const arrows = ["", "★→★★", "★★→★★★", "★★★→★★★★"];
+        const found = normalizedMoves.find(m => m.name === arrows[r]);
+        return found ? found.name : arrows[r];
+      };
+
+      // 指定キャパに収まる「そのキャラの技だけを使った構成例」を自動生成
+      function buildAutoSample(reelNo, starNum, targetCap) {
+        const slots = [];
+        let sum = 0;
+
+        if (reelNo < starNum) {
+          // 1〜(★-1)リール：移動技を優先しつつ、主力/中堅技も混ぜる
+          const upName = getMoveUpName(reelNo);
+          const upCost = moveUpCost[reelNo] || 4.0;
+          const upCount = Math.min(5, Math.floor((targetCap - 1.0) / upCost));
+          for (let i = 0; i < upCount; i++) { slots.push(upName); sum += upCost; }
+        } else {
+          // 最終リール：そのキャラの最高コスト技を中心に詰める
+          const main = nonMoveSkills[0];
+          if (main) {
+            const cnt = Math.min(5, Math.max(1, Math.floor(targetCap / main.cost)));
+            for (let i = 0; i < cnt; i++) {
+              if (slots.length < 6 && sum + main.cost <= targetCap + 0.01) {
+                slots.push(main.name);
+                sum += main.cost;
+              }
+            }
+          }
+        }
+
+        // 残り枠を、そのキャラが覚える技（コスト高い順→安い順）で埋める
+        while (slots.length < 6) {
+          const rem = Math.round((targetCap - sum) * 10) / 10;
+          const fit = nonMoveSkills.find(m => m.cost <= rem + 0.01);
+          if (fit) {
+            slots.push(fit.name);
+            sum += fit.cost;
+          } else {
+            const zero = normalizedMoves.find(m => m.cost === 0);
+            slots.push(zero ? zero.name : "ミス");
+          }
+        }
+        sum = Math.round(sum * 10) / 10;
+        return { slots, sum };
+      }
+
+      // コマンドサンプル表（手貼り用パーサ）
+      function parseCommandSamples(rawText) {
+        if (!rawText || !rawText.trim()) return [];
+        const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const blocks = [];
+        let curHeaders = null, curRows = [];
+        const flush = () => {
+          if (curHeaders && curRows.length) blocks.push({ headers: curHeaders, rows: curRows });
+          curHeaders = null; curRows = [];
+        };
+        for (const line of lines) {
+          const cols = line.split(/\t+|\s{2,}/).map(c => c.trim()).filter(Boolean);
+          if (/^[＃#]/.test(cols[0] || "") && cols.some(c => c.includes("★"))) {
+            flush(); curHeaders = cols.slice(1); continue;
+          }
+          if (curHeaders && /^[1-6]$/.test(cols[0] || "")) curRows.push(cols.slice(1));
+        }
+        flush();
+
+        const fallbackCost = {
+          "ミス": 0, "ほほえんでいる": 0, "(省略)": null, "省略": null,
+          "★→★★": 3.0, "★★→★★★": 4.0, "★★★→★★★★": 5.0,
+          "こうげき": 1.0, "こうげき!": 2.0, "会心の一撃": 4.0, "必殺の一撃": 5.0
+        };
+        const findCost = (moveName, reelNo) => {
+          if (!moveName || /^\(?(省略|ー|-)\)?$/.test(moveName)) return null;
+          const rs = MOVE_COSTS.find(x => x.name === `${moveName}(${reelNo}リール)`);
+          if (rs) return rs.cost;
+          const ex = MOVE_COSTS.find(x => x.name === moveName);
+          if (ex) return ex.cost;
+          return (moveName in fallbackCost) ? fallbackCost[moveName] : undefined;
+        };
+
+        return blocks.map((b, bIdx) => {
+          const n = b.headers.length;
+          const reels = Array.from({ length: n }, (_, i) => ({ reel: i + 1, sum: 0, count: 0, unknown: [], moves: [] }));
+          for (const cells of b.rows) {
+            const offset = Math.max(0, n - cells.length);
+            cells.forEach((cell, idx) => {
+              const rIdx = offset + idx;
+              if (rIdx >= n) return;
+              const cost = findCost(cell, rIdx + 1);
+              if (cost === null) return;
+              reels[rIdx].count++;
+              reels[rIdx].moves.push(cell);
+              if (cost === undefined) reels[rIdx].unknown.push(cell);
+              else reels[rIdx].sum = Math.round((reels[rIdx].sum + cost) * 10) / 10;
+            });
+          }
+          return { pattern: bIdx + 1, reels };
+        });
+      }
+
+      const renderReelCapRows = (sampleText) => {
+        const parsed = parseCommandSamples(sampleText);
+        const starNum = Number(star) || 4;
+        const baseList = REEL_CAP_BASE[starNum] || REEL_CAP_BASE[4];
+        const maxReels = parsed.length ? Math.max(starNum, ...parsed.map(p => p.reels.length)) : starNum;
+
+        let rows = "";
+        for (let r = 1; r <= maxReels; r++) {
+          const candidates = parsed
+            .map(p => ({ pattern: p.pattern, data: p.reels[r - 1] }))
+            .filter(x => x.data && x.data.count > 0);
+
+          if (candidates.length) {
+            const best = candidates.reduce((a, b) => (b.data.sum > a.data.sum ? b : a));
+            const unk = best.data.unknown.length ? ` <span style="color:#fca5a5;">(不明: ${esc(best.data.unknown.join("・"))})</span>` : "";
+            const br = candidates.length > 1 ? ` ／ パターン別: ${candidates.map(c => `#${c.pattern}=${c.data.sum.toFixed(1)}`).join(", ")}` : "";
+            rows += `
+              <tr>
+                <th>${r}リール</th>
+                <td><b>${best.data.sum.toFixed(1)} 以上</b> <span class="muted">(サンプル実測)</span></td>
+                <td>${esc(best.data.moves.join(" / "))}${unk}<span class="muted">${esc(br)}</span></td>
+              </tr>`;
+          } else {
+            const base = baseList[r - 1] || { min: 25.0, max: 30.0 };
+            // 最終リールは覚える最高技コストに応じて目安を自動補正
+            let capMin = base.min;
+            let capMax = base.max;
+            if (r === starNum && maxSkillCost >= 6.0) {
+              capMin = Math.max(capMin, Math.round((maxSkillCost * 4 + 2.0) * 10) / 10);
+              capMax = Math.max(capMax, Math.min(36.0, Math.round((maxSkillCost * 4.5 + 3.5) * 10) / 10));
+            }
+            const midCap = Math.round(((capMin + capMax) / 2) * 10) / 10;
+            const autoEx = buildAutoSample(r, starNum, midCap);
+            rows += `
+              <tr>
+                <th>${r}リール</th>
+                <td>約 <b>${capMin.toFixed(1)} 〜 ${capMax.toFixed(1)}</b></td>
+                <td>構成例(計${autoEx.sum.toFixed(1)}): ${esc(autoEx.slots.join(" / "))}</td>
+              </tr>`;
+          }
+        }
+        return rows;
+      };
+
+      const initialSample = extra.commandSample || "";
+      const reelCapRows = renderReelCapRows(initialSample);
 
       content.innerHTML = `
         <h1>
