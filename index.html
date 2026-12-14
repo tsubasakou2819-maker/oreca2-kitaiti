@@ -4865,7 +4865,7 @@ function onWikiMoveNameInput() {
               if (idx !== -1) {
                 const nSlots = slots.map((x, k) => k === i ? { ...x, changed: true } : x);
                 const nItems = items.filter((_, k) => k !== idx);
-                tryNext(nSlots, nItems, enemies, true);
+                tryNext(nSlots, nItems, enemies, afterCC);
               }
             }
           }
@@ -5520,9 +5520,12 @@ function onWikiMoveNameInput() {
           if (!r.lv10A) usefulSet.add(r.a);
         }
       }
-      // 実際にこの編成のLv10未満メンバーに混ぜられるスライムだけを追加
+     // 初期メンバー（Lv10未満）または進化・合体でLv1になる素材に混ぜられるスライムを追加
       Object.keys(SLIME_LV_UP).forEach(sName => {
-        if (best.pCombo.some(u => u.lv < 10 && canSlimeFeed(sName, u.name) > 0)) {
+        if (
+          best.pCombo.some(u => u.lv < 10 && canSlimeFeed(sName, u.name) > 0) ||
+          [...directMats].some(mName => canSlimeFeed(sName, mName) > 0)
+        ) {
           usefulSet.add(sName);
         }
       });
