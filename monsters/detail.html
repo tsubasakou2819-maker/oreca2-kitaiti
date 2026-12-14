@@ -618,23 +618,25 @@
       }
       const fmtDrops = (arr) => arr.length ? arr.map(esc).join("、") : '<span class="muted">未登録</span>';
       // 覚える技（技名だけなら MOVE_COSTS からコスト自動取得して昇順ソート）
-      const normalizedMoves = (extra.moves || MONSTER_MOVES[name] || []).map(m => {
+      const normalizedMoves = (extra.moves || MONSTER_MOVES[name] || []).flatMap(m => {
         const obj = typeof m === "string" ? { name: m } : m;
         const found = MOVE_COSTS.find(x => x.name === obj.name);
-        const reelMatches = !found
-          ? MOVE_COSTS.filter(x => x.name.startsWith(`${obj.name}(`) && x.name.endsWith("リール)"))
-          : [];
-        const cost = obj.cost !== undefined
-          ? obj.cost
-          : (found ? found.cost : (reelMatches.length ? reelMatches.map(x => x.cost).join(" / ") : null));
-        const sortCost = obj.cost !== undefined
-          ? Number(obj.cost)
-          : (found ? found.cost : (reelMatches.length ? Math.min(...reelMatches.map(x => x.cost)) : 999));
-        const refItem = found || reelMatches[0];
-        const color = refItem ? refItem.color : "";
-        const note = obj.note !== undefined ? obj.note : (color ? (refItem.note ? `${color} / ${refItem.note}` : color) : "");
-        return { name: obj.name, cost, sortCost, note };
-      }).sort((a, b) => a.sortCost - b.sortCost || String(a.name).localeCompare(String(b.name), "ja"));
+        if (found || obj.cost !== undefined) {
+          const cost = obj.cost !== undefined ? obj.cost : found.cost;
+          const color = found ? found.color : "";
+          const note = obj.note !== undefined ? obj.note : (color ? (found.note ? `${color} / ${found.note}` : color) : "");
+          return [{ name: obj.name, cost, note }];
+        }
+        const reelMatches = MOVE_COSTS.filter(x => x.name.startsWith(`${obj.name}(`) && x.name.endsWith("リール)"));
+        if (reelMatches.length) {
+          return reelMatches.map(rf => {
+            const color = rf.color || "";
+            const note = obj.note !== undefined ? obj.note : (color ? (rf.note ? `${color} / ${rf.note}` : color) : "");
+            return { name: rf.name, cost: rf.cost, note };
+          });
+        }
+        return [{ name: obj.name, cost: null, note: obj.note !== undefined ? obj.note : "" }];
+      }).sort((a, b) => (a.cost ?? 999) - (b.cost ?? 999) || String(a.name).localeCompare(String(b.name), "ja"));
 
       const movesHtml = normalizedMoves.map(m => `
         <tr><td><b>${m.cost === null ? "??" : esc(m.cost)}</b></td><td>${esc(m.name)}</td><td>${esc(m.note)}</td></tr>
