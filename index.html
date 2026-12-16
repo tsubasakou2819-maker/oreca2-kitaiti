@@ -5406,6 +5406,29 @@ function onWikiMoveNameInput() {
         }
         return Array.from(map.values());
       };
+            // 同じモンスターを入れない3枠の組み合わせ（Lv10リーダー順も含む）
+      const partyCombos = [];
+      for (let i = 0; i < unitArr.length; i++) {
+        for (let j = i + 1; j < unitArr.length; j++) {
+          if (unitArr[i].name === unitArr[j].name) continue;
+          for (let k = j + 1; k < unitArr.length; k++) {
+            if (unitArr[k].name === unitArr[i].name || unitArr[k].name === unitArr[j].name) continue;
+            const combo = [unitArr[i], unitArr[j], unitArr[k]];
+            partyCombos.push(combo);
+            if (combo[0].lv < 10) {
+              const lv10Idx = combo.findIndex(u => u.lv === 10);
+              if (lv10Idx > 0) {
+                const swapped = [...combo];
+                [swapped[0], swapped[lv10Idx]] = [swapped[lv10Idx], swapped[0]];
+                partyCombos.push(swapped);
+              }
+            }
+          }
+        }
+      }
+
+      let best = null;
+
 
       let best = null;
       const bossNameSet = new Set();
