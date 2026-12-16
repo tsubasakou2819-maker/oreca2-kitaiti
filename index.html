@@ -5352,58 +5352,60 @@ function onWikiMoveNameInput() {
         for (const pre of (FUSION_RECIPES[mat] || [])) if (pre.item) neededItems.add(pre.item);
       }
 
-      const itemComboMap = new Map();
-      const addItemCombo = (arr) => {
-        const key = arr.slice().sort().join("|");
-        if (!itemComboMap.has(key)) itemComboMap.set(key, arr);
-      };
+            const buildItemCombos = (useKeyItem) => {
+        const map = new Map();
+        const add = (arr) => {
+          const key = arr.slice().sort().join("|");
+          if (!map.has(key)) map.set(key, arr);
+        };
 
-      const itemList = Array.from(neededItems);
-      if (itemList.length === 0) {
-        addItemCombo(["", "", "", ""]);
-      } else {
-        itemList.forEach(it => addItemCombo([it, it, it, it]));
-        for (let i = 0; i < itemList.length; i++) {
-          for (let j = i + 1; j < itemList.length; j++) {
-            addItemCombo([itemList[i], itemList[i], itemList[j], itemList[j]]);
-            addItemCombo([itemList[i], itemList[i], itemList[i], itemList[j]]);
-            addItemCombo([itemList[i], itemList[j], itemList[j], itemList[j]]);
-          }
-        }
-        if (itemList.length >= 3) {
-          addItemCombo([itemList[0], itemList[1], itemList[2], itemList[0]]);
-        }
-        for (const f of ITEM_FUSIONS) {
-          if (neededItems.has(f.result)) {
-            addItemCombo([f.a, f.b, f.result, f.result]);
-            if (itemList[0] && itemList[0] !== f.result) {
-              addItemCombo([f.a, f.b, itemList[0], itemList[0]]);
+        const itemList = Array.from(neededItems);
+        if (itemList.length === 0) {
+          add(["", "", "", ""]);
+        } else if (!useKeyItem) {
+          // 記録の鍵なし（1〜3体目のみ）
+          itemList.forEach(it => add([it, it, it, ""]));
+          for (let i = 0; i < itemList.length; i++) {
+            for (let j = i + 1; j < itemList.length; j++) {
+              add([itemList[i], itemList[i], itemList[j], ""]);
+              add([itemList[i], itemList[j], itemList[j], ""]);
             }
           }
-        }
-      }
-      const itemCombos = Array.from(itemComboMap.values());
-
-      // 同じモンスターを入れない3枠の組み合わせ（Lv10リーダー順も含む）
-      const partyCombos = [];
-      for (let i = 0; i < unitArr.length; i++) {
-        for (let j = i + 1; j < unitArr.length; j++) {
-          if (unitArr[i].name === unitArr[j].name) continue;
-          for (let k = j + 1; k < unitArr.length; k++) {
-            if (unitArr[k].name === unitArr[i].name || unitArr[k].name === unitArr[j].name) continue;
-            const combo = [unitArr[i], unitArr[j], unitArr[k]];
-            partyCombos.push(combo);
-            if (combo[0].lv < 10) {
-              const lv10Idx = combo.findIndex(u => u.lv === 10);
-              if (lv10Idx > 0) {
-                const swapped = [...combo];
-                [swapped[0], swapped[lv10Idx]] = [swapped[lv10Idx], swapped[0]];
-                partyCombos.push(swapped);
+          if (itemList.length >= 3) {
+            add([itemList[0], itemList[1], itemList[2], ""]);
+          }
+          for (const f of ITEM_FUSIONS) {
+            if (neededItems.has(f.result)) {
+              add([f.a, f.b, f.result, ""]);
+              if (itemList[0] && itemList[0] !== f.result) {
+                add([f.a, f.b, itemList[0], ""]);
+              }
+            }
+          }
+        } else {
+          // 記録の鍵あり（3枠だけでは作れないモンスター用フォールバック）
+          itemList.forEach(it => add([it, it, it, it]));
+          for (let i = 0; i < itemList.length; i++) {
+            for (let j = i + 1; j < itemList.length; j++) {
+              add([itemList[i], itemList[i], itemList[j], itemList[j]]);
+              add([itemList[i], itemList[i], itemList[i], itemList[j]]);
+              add([itemList[i], itemList[j], itemList[j], itemList[j]]);
+            }
+          }
+          if (itemList.length >= 3) {
+            add([itemList[0], itemList[1], itemList[2], itemList[0]]);
+          }
+          for (const f of ITEM_FUSIONS) {
+            if (neededItems.has(f.result)) {
+              add([f.a, f.b, f.result, f.result]);
+              if (itemList[0] && itemList[0] !== f.result) {
+                add([f.a, f.b, itemList[0], itemList[0]]);
               }
             }
           }
         }
-      }
+        return Array.from(map.values());
+      };
 
       let best = null;
       const bossNameSet = new Set();
@@ -5411,57 +5413,66 @@ function onWikiMoveNameInput() {
       if (bRes[0]) bRes[0].values.forEach(([n]) => bossNameSet.add(n));
 
       const battleCache = new Map();
-      for (let idxP = 0; idxP < partyCombos.length; idxP++) {
-        const pCombo = partyCombos[idxP];
-        if (idxP % 4 === 0) {
-          box.innerHTML = `<strong>${targetName}</strong> の最強編成を計算中...（${idxP + 1} / ${partyCombos.length} パターン確認中）`;
-          await new Promise(r => setTimeout(r, 0));
-        }
+      const runSearch = async (useKeyItem) => {
+        const itemCombos = buildItemCombos(useKeyItem);
+        for (let idxP = 0; idxP < partyCombos.length; idxP++) {
+          const pCombo = partyCombos[idxP];
+          if (idxP % 4 === 0) {
+            box.innerHTML = `<strong>${targetName}</strong> の最強編成を計算中...（${idxP + 1} / ${partyCombos.length} パターン確認中）`;
+            await new Promise(r => setTimeout(r, 0));
+          }
 
-        const names = pCombo.map(u => u.name);
-        const stars = pCombo.map(u => u.star);
-        const lvs = pCombo.map(u => u.lv);
-        const bKey = `${names.join(",")}|${stars.join(",")}|${lvs.join(",")}`;
+          const names = pCombo.map(u => u.name);
+          const stars = pCombo.map(u => u.star);
+          const lvs = pCombo.map(u => u.lv);
+          const bKey = `${names.join(",")}|${stars.join(",")}|${lvs.join(",")}`;
 
-        if (!battleCache.has(bKey)) {
-          applyParty({
-            names, stars, lvs, battleChap: "AUTO", keyItem: "",
-            slots: pCombo.map(u => ({ ...u, item: "" }))
-          });
-          const chapMaps = {};
-          chapList.forEach(ch => { chapMaps[ch] = {}; });
-          const cRes = db.exec("SELECT name, chapter, p1_rate, p2_rate, p3_rate FROM monsters WHERE can_battle = 1 AND (p1_rate + p2_rate + p3_rate) > 0");
-          if (cRes[0]) {
-            for (const [n, ch, p1, p2, p3] of cRes[0].values) {
-              if (chapMaps[ch]) chapMaps[ch][n] = { p1: p1 || 0, p2: p2 || 0, p3: p3 || 0 };
+          if (!battleCache.has(bKey)) {
+            applyParty({
+              names, stars, lvs, battleChap: "AUTO", keyItem: "",
+              slots: pCombo.map(u => ({ ...u, item: "" }))
+            });
+            const chapMaps = {};
+            chapList.forEach(ch => { chapMaps[ch] = {}; });
+            const cRes = db.exec("SELECT name, chapter, p1_rate, p2_rate, p3_rate FROM monsters WHERE can_battle = 1 AND (p1_rate + p2_rate + p3_rate) > 0");
+            if (cRes[0]) {
+              for (const [n, ch, p1, p2, p3] of cRes[0].values) {
+                if (chapMaps[ch]) chapMaps[ch][n] = { p1: p1 || 0, p2: p2 || 0, p3: p3 || 0 };
+              }
+            }
+            battleCache.set(bKey, chapMaps);
+          }
+          const chapMaps = battleCache.get(bKey);
+
+          for (const itCombo of itemCombos) {
+            const slots = pCombo.map((u, idx) => ({ ...u, item: itCombo[idx] }));
+            const extraItems = itCombo[3] ? [itCombo[3]] : [];
+
+            const baseStat = calcOptimalFusionRolls(targetName, !!isBoss, slots, {}, bossNameSet, extraItems, true);
+
+            for (const ch of chapList) {
+              const cMap = chapMaps[ch];
+              const hasUsefulEnemy = Object.keys(cMap).some(n => directMats.has(n) || SLIME_LV_UP[n]);
+              const stat = hasUsefulEnemy
+                ? calcOptimalFusionRolls(targetName, !!isBoss, slots, cMap, bossNameSet, extraItems, true)
+                : baseStat;
+
+              if (
+                !best ||
+                stat.avg > best.stat.avg + 1e-6 ||
+                (Math.abs(stat.avg - best.stat.avg) <= 1e-6 && stat.max > best.stat.max)
+              ) {
+                best = { pCombo, itCombo, chap: ch, stat };
+              }
             }
           }
-          battleCache.set(bKey, chapMaps);
         }
-        const chapMaps = battleCache.get(bKey);
+      };
 
-        for (const itCombo of itemCombos) {
-          const slots = pCombo.map((u, idx) => ({ ...u, item: itCombo[idx] }));
-          const extraItems = itCombo[3] ? [itCombo[3]] : [];
-
-          const baseStat = calcOptimalFusionRolls(targetName, !!isBoss, slots, {}, bossNameSet, extraItems, true);
-
-          for (const ch of chapList) {
-            const cMap = chapMaps[ch];
-            const hasUsefulEnemy = Object.keys(cMap).some(n => directMats.has(n) || SLIME_LV_UP[n]);
-            const stat = hasUsefulEnemy
-              ? calcOptimalFusionRolls(targetName, !!isBoss, slots, cMap, bossNameSet, extraItems, true)
-              : baseStat;
-
-            if (
-              !best ||
-              stat.avg > best.stat.avg + 1e-6 ||
-              (Math.abs(stat.avg - best.stat.avg) <= 1e-6 && stat.max > best.stat.max)
-            ) {
-              best = { pCombo, itCombo, chap: ch, stat };
-            }
-          }
-        }
+      // まず記録の鍵なしで探索し、作れない場合のみ記録の鍵ありで再探索
+      await runSearch(false);
+      if (!best || best.stat.avg <= 0) {
+        await runSearch(true);
       }
 
       if (!best || best.stat.avg <= 0) {
@@ -5469,10 +5480,10 @@ function onWikiMoveNameInput() {
         return;
       }
 
-      // ▼ 「}」のすぐ下に移動 ▼
-      // 使わないアイテムを削る（記録の鍵 index 3 を優先して残し、1〜3体目から先に不要分を外す）
+            // 使わないアイテムを削る（記録の鍵 index 3 を優先して外し、次に1〜3体目の不要分を外す）
       const trimmedIt = [...best.itCombo];
-      const bestCMap = battleCache.get(best.pCombo.map(u => `${u.name}@${u.lv}`).join(","))?.[best.chap] || {};
+      const bestKey = `${best.pCombo.map(u => u.name).join(",")}|${best.pCombo.map(u => u.star).join(",")}|${best.pCombo.map(u => u.lv).join(",")}`;
+      const bestCMap = battleCache.get(bestKey)?.[best.chap] || {};
       const bestHasUseful = Object.keys(bestCMap).some(n => directMats.has(n) || SLIME_LV_UP[n]);
       for (const idx of [3, 0, 1, 2]) {
         if (!trimmedIt[idx]) continue;
@@ -5487,6 +5498,8 @@ function onWikiMoveNameInput() {
           trimmedIt[idx] = backup;
         }
       }
+      best.itCombo = trimmedIt;
+
       
       [1, 2, 3].forEach((n, idx) => {
         const u = best.pCombo[idx];
@@ -5663,7 +5676,7 @@ function onWikiMoveNameInput() {
         <div id="best-party-body" style="margin-top:6px;">
           <div>・出撃する章：<b>${best.chap}</b>（一番効率が良い章）</div>
           <div>・抽選回数：最低 <b>${Number(best.stat.min.toFixed(2))}回</b> ／ 平均 <b>${Number(best.stat.avg.toFixed(2))}回</b> ／ 最大 <b>${Number(best.stat.max.toFixed(2))}回</b></div>
-          <div>・編成：${best.pCombo.map((u, idx) => `${idx + 1}体目 ${u.name}(Lv${u.lv}・${best.itCombo[idx] || "自由"})`).join(" ／ ")} ／ 記録の鍵：${kIt || "自由"}</div>
+          <div>・編成：${best.pCombo.map((u, idx) => `${idx + 1}体目 ${u.name}(Lv${u.lv}・${best.itCombo[idx] || "自由"})`).join(" ／ ")}${kIt ? ` ／ 記録の鍵：${kIt}` : ""}</div>
           ${enemyGuideHtml}
           <div id="best-order-box" style="margin-top:6px; padding:6px 8px; background:#1e293b; border-radius:4px; color:#fde68a;">
             ${topTeams.length > 0 ? "※ 上のランキングを押すと、その敵チームでの「合成の順番」が表示されます" : ""}
