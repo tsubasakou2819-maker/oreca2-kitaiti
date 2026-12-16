@@ -4751,7 +4751,7 @@ function onWikiMoveNameInput() {
     };
 
     // モンスターごとの「1プレイあたりの最大期待合体回数（リセット連鎖込み）」を計算
-    function calcOptimalFusionRolls(monsterName, isBoss, partySlots, enemyRatesMap, bossNameSet, extraItems = [], returnDetail = false) {
+        function calcOptimalFusionRolls(monsterName, isBoss, partySlots, enemyRatesMap, bossNameSet, extraItems = [], returnDetail = false, consumableItems = []) {
       const recipes = FUSION_RECIPES[monsterName] || [];
       const changeItems = ILLUST_CHANGE_ITEMS[monsterName] || [];
       if (recipes.length === 0 && changeItems.length === 0) return 0;
@@ -4761,8 +4761,10 @@ function onWikiMoveNameInput() {
         .filter(s => s.name);
       const initItems = [
         ...partySlots.map(s => s.item).filter(Boolean),
-        ...extraItems.filter(Boolean)
+        ...consumableItems.filter(Boolean)
       ].sort();
+      const keyItems = extraItems.filter(Boolean);
+
 
       // このモンスターのレシピ・スライム育成に関わる「バトルで仲間になる敵」を調べる
       const relevantEnemies = new Set();
@@ -4791,11 +4793,13 @@ function onWikiMoveNameInput() {
         };
 
         // 現在の状態（リセットなし）で targetName の抽選を何通り確認できるか
-        const countPeeks = (slots, items, enemies) => {
+                const countPeeks = (slots, items, enemies) => {
           let total = 0;
+          const allItems = [...items, ...keyItems];
           for (const r of recipes) {
             const reqItem = r.item || null;
-            const itemMult = reqItem ? items.filter(it => it === reqItem).length : 1;
+            const itemMult = reqItem ? allItems.filter(it => it === reqItem).length : 1;
+
             if (itemMult === 0) continue;
 
             if (!r.b) {
@@ -5492,11 +5496,9 @@ function onWikiMoveNameInput() {
         }
       };
 
-      // まず記録の鍵なしで探索し、作れない場合のみ記録の鍵ありで再探索
+            // まず記録の鍵なしで探索し、続いて記録の鍵ありで確認回数が増える場合のみ上書き
       await runSearch(false);
-      if (!best || best.stat.avg <= 0) {
-        await runSearch(true);
-      }
+      await runSearch(true);
 
       if (!best || best.stat.avg <= 0) {
         box.innerHTML = `<strong>${targetName}</strong> の合体できる編成が見つかりませんでした。`;
@@ -5731,8 +5733,10 @@ function onWikiMoveNameInput() {
 
       const orderSteps = [];
       const traceSlots = best.pCombo.map(u => ({ name: u.name, lv: Math.min(10, u.lv + 1), changed: false }));
-      const traceItems = best.itCombo.filter(Boolean).sort();
-      const traceEnemies = {};
+            // 4225行目付近
+      const traceItems = best.itCombo.slice(0, 3).filter(Boolean).sort();
+      const traceKeyItems = best.itCombo[3] ? [best.itCombo[3]] : [];
+
       const pickedTeam = rankIdx >= 0 ? topTeams[rankIdx] : null;
       if (pickedTeam && pickedTeam.escorts) {
         pickedTeam.escorts.forEach(m => {
@@ -5776,7 +5780,9 @@ function onWikiMoveNameInput() {
 
       let curSl = traceSlots, curIt = traceItems, curEn = traceEnemies;
       for (let step = 0; step < 12; step++) {
-        const pk = simCount(curSl, curIt, curEn);
+                // 4270行目付近
+        const pk = simCount(curSl, [...curIt, ...traceKeyItems], curEn);
+
         if (pk > 0) orderSteps.push(`${targetName}を確認(${pk}回)`);
 
         let bestAct = null, bestVal = -1;
@@ -5785,7 +5791,9 @@ function onWikiMoveNameInput() {
             targetName, !!isBoss,
             nSl.map(x => ({ ...x, lv: x.lv - 1 })),
             Object.fromEntries(Object.entries(nEn).filter(([, c]) => c > 0).map(([n, c]) => [n, { p1: c === 1 ? 1 : 0, p2: c === 2 ? 1 : 0, p3: c === 3 ? 1 : 0 }])),
-            simBoss, nIt, false
+                       // 4279行目付近（evalAct内の calcOptimalFusionRolls 呼び出し末尾）
+            simBoss, traceKeyItems, false, nIt
+
           );
           if (v > bestVal) { bestVal = v; bestAct = { label, nSl, nIt, nEn }; }
         };
