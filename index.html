@@ -5736,6 +5736,8 @@ function onWikiMoveNameInput() {
             // 4225行目付近
       const traceItems = best.itCombo.slice(0, 3).filter(Boolean).sort();
       const traceKeyItems = best.itCombo[3] ? [best.itCombo[3]] : [];
+      const traceEnemies = {};
+
 
       const pickedTeam = rankIdx >= 0 ? topTeams[rankIdx] : null;
       if (pickedTeam && pickedTeam.escorts) {
