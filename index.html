@@ -4661,18 +4661,23 @@ function onWikiMoveNameInput() {
               <span style="font-size: 13px; color: #fbbf24;">${rows.length}体${chapMarkedCount > 0 ? ` / ★${chapMarkedCount}体: ${chapMarkedTotal.toLocaleString()}円` : ""}</span>
             </button>
             ${isOpen ? `
-              <div style="overflow-x: auto;">
+                            <div style="overflow: auto; max-height: 65vh; -webkit-overflow-scrolling: touch;">
                 <table style="margin-top: 0;">
-                  <tr>
-                    <th>モンスター</th>
-                    <th>条件</th>
-                    <th>合体回数</th>
-                    <th>確率</th>
-                    <th>期待金額</th>
-                  </tr>
-                  ${rowsHtml}
+                  <thead>
+                    <tr>
+                      <th style="position: sticky; top: 0; background: #334155; z-index: 2;">モンスター</th>
+                      <th style="position: sticky; top: 0; background: #334155; z-index: 2;">条件</th>
+                      <th style="position: sticky; top: 0; background: #334155; z-index: 2;">合体回数</th>
+                      <th style="position: sticky; top: 0; background: #334155; z-index: 2;">確率</th>
+                      <th style="position: sticky; top: 0; background: #334155; z-index: 2;">期待金額</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${rowsHtml}
+                  </tbody>
                 </table>
               </div>
+
             ` : ""}
           </div>
         `;
