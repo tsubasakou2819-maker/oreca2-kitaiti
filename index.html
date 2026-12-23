@@ -4637,18 +4637,19 @@ function onWikiMoveNameInput() {
                 </div>
               </td>
               <td style="text-align: right; white-space: nowrap;">${fusionLabel}</td>
-              <td>
-                ${frac}<br>
-                <small style="color: #94a3b8;">${pct}%</small>
+                            <td style="white-space: nowrap;">
+                <div>${frac}</div>
+                <div style="font-size: 11px; color: #94a3b8;">${pct}%</div>
               </td>
-              <td>
-                ${costLabel}
-                ${method === "バトル" ? `<br><small style="color:#94a3b8;">出現率 ${encPct}%${
+              <td style="white-space: nowrap;">
+                <div>${costLabel}</div>
+                ${method === "バトル" ? `<div style="font-size: 11px; color: #94a3b8;">出現率 ${encPct}%${
                   (p2Rate + p3Rate) > 0
-                    ? `<br>(1体:${Math.round(p1Rate * 100)}% / 複数:${Math.round((p2Rate + p3Rate) * 100)}%)`
+                    ? ` (1体:${Math.round(p1Rate * 100)}% / 複数:${Math.round((p2Rate + p3Rate) * 100)}%)`
                     : ""
-                }</small>` : ""}
+                }</div>` : ""}
               </td>
+
             </tr>
           `;
         });
