@@ -3450,6 +3450,42 @@
           '禁断のフルドフォルク', '邪帝エラドーラ', '邪帝ミード', '邪帝アウスレーゼ'
         );
       `);
+      // ★ 大量追加エリア：1行1体で「章,名前,入手方法,ボス(1か0)」をそのままコピペするだけ
+// 入手方法：バトル / 合体 / 両方
+const BULK_MONSTERS = `
+第7章,新モンスターA,バトル,0
+第7章,新モンスターB,合体,0
+第7章,新モンスターC,両方,0
+第7章,新ボスD,バトル,1
+`.trim();
+
+if (BULK_MONSTERS) {
+  const maxIdRes = db.exec("SELECT COALESCE(MAX(id), 0) FROM monsters");
+  let nextId = maxIdRes[0].values[0][0] + 1;
+
+  BULK_MONSTERS.split(/\r?\n/).forEach(line => {
+    const raw = line.trim();
+    if (!raw || raw.startsWith("//") || raw.startsWith("#")) return;
+    const [chapter, name, methodRaw = "バトル", bossRaw = "0"] = raw.split(/[\t,]+/).map(s => s.trim());
+    if (!chapter || !name) return;
+
+    // すでに同名がいればスキップ（二重登録防止）
+    const exists = db.exec("SELECT 1 FROM monsters WHERE name = ? LIMIT 1", [name]);
+    if (exists.length > 0 && exists[0].values.length > 0) return;
+
+    const canBattle = (methodRaw === "バトル" || methodRaw === "両方") ? 1 : 0;
+    const canFusion = (methodRaw === "合体" || methodRaw === "両方") ? 1 : 0;
+    const method = (methodRaw === "両方") ? "バトル" : methodRaw;
+    const isBoss = (bossRaw === "1" || bossRaw === "ボス" || bossRaw === "true") ? 1 : 0;
+
+    db.run(
+      `INSERT INTO monsters (id, name, chapter, method, can_battle, can_fusion, hp, at, sp, cmd, is_boss)
+       VALUES (?, ?, ?, ?, ?, ?, 1, 1, 1, 1, ?)`,
+      [nextId++, name, chapter, method, canBattle, canFusion, isBoss]
+    );
+  });
+}
+
 
       db.run(`
         CREATE TABLE enemy_teams (
