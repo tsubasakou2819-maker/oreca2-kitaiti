@@ -4663,15 +4663,16 @@ function onWikiMoveNameInput() {
             ${isOpen ? `
                             <div style="overflow: auto; max-height: 65vh; -webkit-overflow-scrolling: touch;">
                 <table style="margin-top: 0;">
-                  <thead>
+                                    <thead>
                     <tr>
                       <th style="position: sticky; top: 0; background: #334155; z-index: 2;">モンスター</th>
                       <th style="position: sticky; top: 0; background: #334155; z-index: 2;">条件</th>
-                      <th style="position: sticky; top: 0; background: #334155; z-index: 2;">合体回数</th>
-                      <th style="position: sticky; top: 0; background: #334155; z-index: 2;">確率</th>
-                      <th style="position: sticky; top: 0; background: #334155; z-index: 2;">期待金額</th>
+                      <th style="position: sticky; top: 0; background: #334155; z-index: 2; white-space: nowrap;">合体回数</th>
+                      <th style="position: sticky; top: 0; background: #334155; z-index: 2; white-space: nowrap;">確率</th>
+                      <th style="position: sticky; top: 0; background: #334155; z-index: 2; white-space: nowrap;">期待金額</th>
                     </tr>
                   </thead>
+
                   <tbody>
                     ${rowsHtml}
                   </tbody>
