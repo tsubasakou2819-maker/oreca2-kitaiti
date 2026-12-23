@@ -3514,7 +3514,13 @@ function onWikiMoveNameInput() {
           ('第6章','10-12','ラダマンティス','死神モート','聖堂騎士長ユーグ'),('第6章','10-12','ホワイドラゴ','アテナ','大僧侶クリフ'),
           ('第6章','10-12','成聖正騎士ユーグ','アテナ','大司教クリフ'),('第6章','10-12','夜の騎士エルメ','ボーンドラゴ','死神モート'),
           ('第6章','10-12','デュラハン','ボーンドラゴ','アテナ'),('第6章','10-12','聖堂騎士長ユーグ','光の戦士ダイヤ','大僧侶クリフ'),
-          ('第6章','10-12','ボーンドラゴ','不死鳥フェニックス','ホワイドラゴ'),('第6章','10-12','死神タナト','デュラハン','ラダマンティス');
+          ('第6章','10-12','ボーンドラゴ','不死鳥フェニックス','ホワイドラゴ'),('第6章','10-12','死神タナト','デュラハン','ラダマンティス'),
+          ('第6章','10-12','ボーンドラゴ','不死鳥フェニックス','ホワイドラゴ'),('第6章','10-12','死神タナト','デュラハン','ラダマンティス'),
+          ('第1章','3-6','コッパミジンコ','スフィ','ジャリゲータ'),
+          ('第3章','3-6','ドラコッコ','森の子クルミ','バク'),
+          ('第3章','7-9','ドラン','オグナ','ケツアル'),
+          ('第6章','3-6','グリ','デュラ','ラダ');
+
       `);
 
       const ENCOUNTER_RATES = {
@@ -5010,11 +5016,13 @@ function onWikiMoveNameInput() {
         "第5章": ["歌士ヴェッチ"],
         "第6章": ["墓守エルメ"]
       };
-      const pickProb = (total, count) => {
-        if (count <= 0 || total <= 0) return 0;
-        if (total - count < 3) return 1;
-        return 1 - comb(total - count, 3) / comb(total, 3);
-      };
+      const PICK_COUNT = 4; // 3 → 4（後から5に変えたい時はここだけ変更）
+　　　 const pickProb = (total, count) => {
+  　　　 if (count <= 0 || total <= 0) return 0;
+  　　　 if (total - count < PICK_COUNT) return 1;
+  　　　 return 1 - comb(total - count, PICK_COUNT) / comb(total, PICK_COUNT);
+　　　 };
+
 
       const targetChapters = ['序章', '第1章', '第2章', '第3章', '第4章', '第5章', '第6章'];
       const assistSummary = [];
@@ -5649,16 +5657,17 @@ function onWikiMoveNameInput() {
         best.stat.max = teamScores[0].score;
       }
 
-      // 3択バトルで「一番回数が多いチームを選べる」正確な平均(avg)を再計算
-      const totalTeamsRes = db.exec(
-        `SELECT COUNT(*) FROM enemy_teams WHERE chapter = ? AND bracket IN (${bPh})`,
-        [best.chap, ...bBrackets]
-      );
-      const totalT = totalTeamsRes[0]?.values[0]?.[0] || 0;
-      if (totalT > 0 && teamScores.length > 0) {
-        const pickP = (cnt) => cnt <= 0 ? 0 : (totalT - cnt < 3 ? 1 : 1 - comb(totalT - cnt, 3) / comb(totalT, 3));
-        const uniqueScores = [...new Set(teamScores.map(t => t.score).filter(s => s > best.stat.min))].sort((a, b) => a - b);
-        let exactAvg = best.stat.min;
+      // 4択バトルで「一番回数が多いチームを選べる」正確な平均(avg)を再計算
+const totalTeamsRes = db.exec(
+  `SELECT COUNT(*) FROM enemy_teams WHERE chapter = ? AND bracket IN (${bPh})`,
+  [best.chap, ...bBrackets]
+);
+const totalT = totalTeamsRes[0]?.values[0]?.[0] || 0;
+if (totalT > 0 && teamScores.length > 0) {
+  const PICK_COUNT = 4; // 3 → 4（上の定数を共通スコープに出せるならそれでもOK）
+  const pickP = (cnt) =>
+    cnt <= 0 ? 0 : (totalT - cnt < PICK_COUNT ? 1 : 1 - comb(totalT - cnt, PICK_COUNT) / comb(totalT, PICK_COUNT));
+
         let prevS = best.stat.min;
         for (const s of uniqueScores) {
           const cntGe = teamScores.filter(t => t.score >= s).length;
